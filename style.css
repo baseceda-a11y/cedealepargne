@@ -31,6 +31,15 @@
 
   --gradient: linear-gradient(135deg, #6C63FF 0%, #5B8DEF 50%, #16C7B8 100%);
 
+  /* --- Palette dédiée à l'écran Premium : violet / rose / doré ---
+     Distincte du dégradé principal (violet/bleu/turquoise) pour bien
+     signaler visuellement "ceci est une fonctionnalité Premium". */
+  --premium-violet: #6C63FF;
+  --premium-rose: #F45FA0;
+  --premium-gold: #E3B23C;
+  --premium-gold-soft: #FBF0DA;
+  --premium-gradient: linear-gradient(135deg, var(--premium-violet) 0%, var(--premium-rose) 55%, var(--premium-gold) 100%);
+
   --font-display: "Manrope", "Inter", system-ui, sans-serif;
   --font-body: "Inter", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
@@ -68,6 +77,12 @@
   --success-soft: #163A2E;
 
   --gradient: linear-gradient(135deg, #6C63FF 0%, #5B8DEF 50%, #16C7B8 100%);
+
+  --premium-violet: #8B7CFF;
+  --premium-rose: #FF7CB8;
+  --premium-gold: #F0C25E;
+  --premium-gold-soft: #3A2F14;
+  --premium-gradient: linear-gradient(135deg, var(--premium-violet) 0%, var(--premium-rose) 55%, var(--premium-gold) 100%);
 
   --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.25);
   --shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
@@ -130,6 +145,23 @@ img, svg, canvas { max-width: 100%; }
 }
 
 .topbar__brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+
+/* --- Logo (logo.png) : emplacement dans la barre de navigation ---
+   Affiché en priorité ; si le fichier est absent, l'attribut onerror en
+   HTML le masque et bascule sur .topbar__mark (icône de repli, ci-dessous),
+   pour ne jamais laisser une image cassée visible. */
+.app-logo {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  object-fit: contain;
+  background: var(--surface-2);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Repli masqué par défaut (voir onerror dans index.html) */
+#app-logo-fallback { display: none; }
 
 .topbar__mark {
   display: grid;
@@ -769,6 +801,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 @media (min-width: 900px) {
   .topbar { padding: 0 32px; }
 
+  .app-logo, .topbar__mark { width: 44px; height: 44px; }
+
   .nav-toggle-label { display: none; }
 
   .tabs__brand { display: none; }
@@ -980,8 +1014,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 
 /* =========================================================================
    26. MONÉTISATION — Cèdeàlépargne Plus
-   Même palette et mêmes composants que le reste de l'app (dégradé de
-   marque, cartes, radius) pour rester visuellement cohérent.
+   Les éléments premium utilisent une palette dédiée violet/rose/doré
+   (--premium-gradient), distincte du dégradé principal de l'app, pour
+   signaler clairement "ceci est une fonctionnalité Premium".
    ========================================================================= */
 
 /* --- Badge "PLUS" à côté des titres de fonctions premium --- */
@@ -989,7 +1024,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  background: var(--gradient);
+  background: var(--premium-gradient);
   color: #fff;
   font-size: 0.62rem;
   font-weight: 800;
@@ -1000,17 +1035,97 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   margin-left: 6px;
 }
 
-.tab--premium i { color: var(--accent); }
-.tab--premium.active { background: var(--gradient); }
+.tab--premium i { color: var(--premium-gold); }
+.tab--premium.active { background: var(--premium-gradient); }
 
-/* --- Bouton d'action premium (dégradé de marque) --- */
+/* --- Bouton d'action premium (dégradé violet/rose/doré) --- */
 .btn--premium {
-  background: var(--gradient);
+  background: var(--premium-gradient);
   color: #fff;
   box-shadow: var(--shadow-sm);
 }
 .btn--premium:hover { filter: brightness(1.08); box-shadow: var(--shadow); }
 .btn--large { padding: 15px 26px; font-size: 1rem; width: 100%; }
+
+/* --- Options de paiement (structure Stripe/PayPal, sans clés réelles) --- */
+.payment-options { display: flex; flex-direction: column; gap: 10px; }
+
+.btn--premium { position: relative; }
+.payment-options__badge {
+  position: absolute;
+  top: -9px; right: 10px;
+  background: var(--premium-gold);
+  color: #3A2F14;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  box-shadow: var(--shadow-sm);
+}
+
+.btn--paypal {
+  background: #FFC439;
+  color: #10233F;
+}
+.btn--paypal:hover { filter: brightness(1.05); box-shadow: var(--shadow); }
+[data-theme="dark"] .btn--paypal { background: #FFC439; color: #10233F; }
+
+/* Mention "Paiement sécurisé" + petit cadenas, toujours placée en bas
+   du bloc de paiement (voir index.html et la modale dans app.js). */
+.payment-options__secure {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+}
+.payment-options__secure i {
+  color: var(--premium-gold);
+  font-size: 0.85rem;
+}
+
+/* --- Fenêtre de simulation "Stripe Checkout" (voir openStripeCheckoutModal() dans app.js) ---
+   Reprend les composants existants (.modal, .form, .btn) pour rester
+   visuellement cohérente avec le reste de l'app. */
+.stripe-sim__summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  font-size: 0.88rem;
+}
+.stripe-sim__summary strong { font-family: var(--font-mono); font-size: 1.1rem; }
+
+.stripe-sim__field-row { display: flex; gap: 10px; }
+.stripe-sim__field-row .form__field { flex: 1; }
+
+.stripe-sim__disclaimer {
+  font-size: 0.7rem;
+  color: var(--ink-soft);
+  text-align: center;
+  margin: 6px 0 0;
+}
+
+/* État "traitement en cours" du bouton Payer (petit spinner CSS, pas de librairie) */
+.btn--loading { pointer-events: none; opacity: 0.85; }
+.btn--loading .btn__spinner {
+  width: 14px; height: 14px;
+  border: 2px solid rgba(255,255,255,0.4);
+  border-top-color: #fff;
+  border-radius: 50%;
+  display: inline-block;
+  animation: spin 0.7s linear infinite;
+  margin-right: 4px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
 
 /* --- Bannière de promotion sur le tableau de bord --- */
 .upgrade-banner {
@@ -1058,7 +1173,7 @@ body.is-premium .upgrade-banner { display: none; }
   width: 46px;
   height: 46px;
   border-radius: 50%;
-  background: var(--gradient);
+  background: var(--premium-gradient);
   color: #fff;
   display: grid;
   place-items: center;
@@ -1083,18 +1198,52 @@ body.is-premium .premium-chip { background: var(--success); }
 
 /* =========================================================================
    27. ÉCRAN "CÈDEÀLÉPARGNE PLUS"
+   Palette dédiée violet/rose/doré (--premium-gradient), animations légères
+   (halo pulsé, apparition en fondu/glissement en cascade) pour une page
+   qui donne envie, tout en restant sobre et lisible.
    ========================================================================= */
 
 .premium-hero {
+  position: relative;
+  overflow: hidden;
   text-align: center;
-  padding: 36px 20px;
+  padding: 40px 20px;
   border-radius: var(--radius-lg);
-  background: var(--gradient);
+  background: var(--premium-gradient);
   color: #fff;
   box-shadow: var(--shadow-lg);
   margin-bottom: 16px;
+  isolation: isolate;
 }
-.premium-hero__icon { font-size: 2rem; margin-bottom: 8px; }
+
+/* Halo doré qui pulse doucement derrière la couronne — anime la page
+   sans être distrayant (amplitude et vitesse volontairement modérées). */
+.premium-hero__glow {
+  position: absolute;
+  top: 50%; left: 50%;
+  width: 220px; height: 220px;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.35) 0%, transparent 70%);
+  z-index: -1;
+  animation: premiumGlow 3.2s ease-in-out infinite;
+}
+@keyframes premiumGlow {
+  0%, 100% { opacity: 0.6; transform: translate(-50%, -50%) scale(1); }
+  50%      { opacity: 1;   transform: translate(-50%, -50%) scale(1.15); }
+}
+
+.premium-hero__icon {
+  font-size: 2.1rem;
+  margin-bottom: 8px;
+  display: inline-block;
+  filter: drop-shadow(0 4px 10px rgba(0,0,0,0.15));
+  animation: premiumFloat 3.2s ease-in-out infinite;
+}
+@keyframes premiumFloat {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-4px); }
+}
+
 .premium-hero__title { font-family: var(--font-display); font-weight: 800; font-size: 1.6rem; margin: 0 0 6px; }
 .premium-hero__tagline { font-size: 0.92rem; opacity: 0.92; margin: 0; }
 .premium-hero__status {
@@ -1111,17 +1260,89 @@ body.is-premium .premium-chip { background: var(--success); }
 }
 .premium-hero__status:empty { display: none; }
 
-.premium-feature-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
-.premium-feature-list li { display: flex; align-items: flex-start; gap: 14px; }
-.premium-feature-list i {
-  width: 38px; height: 38px; flex-shrink: 0;
-  border-radius: 50%;
-  background: var(--primary-soft);
-  color: var(--primary);
-  display: grid; place-items: center;
+/* --- Bouton "Passer en Premium" du bloc héro : bien visible, contraste
+   fort (blanc plein sur fond dégradé), léger effet de respiration --- */
+.btn--premium-cta {
+  margin-top: 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  border: none;
+  background: #fff;
+  color: var(--premium-violet);
+  font-weight: 800;
+  font-size: 0.95rem;
+  padding: 14px 28px;
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+  transition: transform 0.15s ease, box-shadow var(--transition);
+  animation: premiumPulse 2.6s ease-in-out infinite;
 }
-.premium-feature-list strong { display: block; font-size: 0.9rem; margin-bottom: 2px; }
-.premium-feature-list span { display: block; font-size: 0.8rem; color: var(--ink-soft); line-height: 1.45; }
+.btn--premium-cta:hover { transform: translateY(-2px) scale(1.02); box-shadow: 0 12px 30px rgba(0,0,0,0.22); }
+.btn--premium-cta:active { transform: scale(0.97); }
+.btn--premium-cta i { color: var(--premium-gold); }
+
+@keyframes premiumPulse {
+  0%, 100% { box-shadow: 0 8px 24px rgba(0,0,0,0.18), 0 0 0 0 rgba(255,255,255,0.5); }
+  50%      { box-shadow: 0 8px 24px rgba(0,0,0,0.18), 0 0 0 8px rgba(255,255,255,0); }
+}
+
+/* Masqué une fois Premium actif (voir renderPremiumScreen() dans app.js) */
+body.is-premium .btn--premium-cta { display: none; }
+
+/* --- Message de confirmation après activation --- */
+.premium-confirmation {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--success-soft);
+  border: 1px solid var(--success);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  margin-bottom: 16px;
+  animation: fadeInUp 0.4s ease both;
+}
+.premium-confirmation i { font-size: 1.6rem; color: var(--success); flex-shrink: 0; }
+.premium-confirmation strong { display: block; font-size: 0.94rem; margin-bottom: 2px; }
+.premium-confirmation span { display: block; font-size: 0.82rem; color: var(--ink-soft); line-height: 1.4; }
+
+/* --- Grille visuelle des avantages Premium (remplace l'ancienne liste simple) --- */
+.premium-feature-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+.premium-feature-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px;
+  transition: transform var(--transition), box-shadow var(--transition), border-color var(--transition);
+  animation: fadeInUp 0.4s ease both;
+}
+.premium-feature-card:hover { transform: translateY(-3px); box-shadow: var(--shadow); border-color: var(--premium-rose); }
+
+/* Apparition en cascade : chaque carte entre un peu après la précédente */
+.premium-feature-grid .premium-feature-card:nth-child(1) { animation-delay: 0.02s; }
+.premium-feature-grid .premium-feature-card:nth-child(2) { animation-delay: 0.08s; }
+.premium-feature-grid .premium-feature-card:nth-child(3) { animation-delay: 0.14s; }
+.premium-feature-grid .premium-feature-card:nth-child(4) { animation-delay: 0.20s; }
+.premium-feature-grid .premium-feature-card:nth-child(5) { animation-delay: 0.26s; }
+
+.premium-feature-card__icon {
+  display: grid;
+  place-items: center;
+  width: 42px; height: 42px;
+  border-radius: 50%;
+  background: var(--premium-gradient);
+  color: #fff;
+  font-size: 1.05rem;
+  margin-bottom: 10px;
+}
+.premium-feature-card strong { display: block; font-size: 0.92rem; margin-bottom: 4px; }
+.premium-feature-card p { margin: 0; font-size: 0.8rem; color: var(--ink-soft); line-height: 1.5; }
 
 .card--free-reminder { border-color: var(--success); background: var(--success-soft); }
 .card--free-reminder .card__title i { color: var(--success); }
@@ -1141,7 +1362,7 @@ body.is-premium .premium-chip { background: var(--success); }
   font-size: 0.74rem; color: var(--ink-soft); line-height: 1.5;
   margin: 14px 0 0; text-align: left;
 }
-.premium-plan__note i { margin-top: 2px; color: var(--primary); flex-shrink: 0; }
+.premium-plan__note i { margin-top: 2px; color: var(--premium-violet); flex-shrink: 0; }
 .premium-plan__downgrade {
   margin-top: 16px;
   border: none; background: none;
@@ -1153,6 +1374,10 @@ body.is-premium .premium-chip { background: var(--success); }
 
 @media (min-width: 640px) {
   .premium-plan { max-width: 420px; margin: 0 auto; }
+  .premium-feature-grid { grid-template-columns: 1fr 1fr; }
+  .premium-feature-card--wide { grid-column: 1 / -1; }
 }
 
-
+@media (prefers-reduced-motion: reduce) {
+  .premium-hero__glow, .premium-hero__icon, .btn--premium-cta { animation: none !important; }
+}

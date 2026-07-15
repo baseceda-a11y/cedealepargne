@@ -77,7 +77,11 @@ function defaultState() {
     envelopes: [],    // { category, budget }
     goals: [],        // { id, name, target, deadline }
     savings: { total: 0, history: [] }, // { total, history: [{id, date, amount}] }
-    premium: false    // abonnement "Cèdeàlépargne Plus" — voir section 27 (monétisation)
+    premium: false,   // abonnement "Cèdeàlépargne Plus" — voir section 27 (monétisation)
+    // Métadonnées d'abonnement — structure prête pour une vraie intégration
+    // serveur (Node.js/Firebase) : un backend renverrait normalement un
+    // customerId/subscriptionId Stripe à stocker ici après vérification.
+    subscription: { provider: null, status: "inactive", activatedAt: null, stripeCustomerId: null, stripeSubscriptionId: null }
   };
 }
 
@@ -99,7 +103,10 @@ function loadState() {
         total: (parsed.savings && typeof parsed.savings.total === "number") ? parsed.savings.total : base.savings.total,
         history: (parsed.savings && Array.isArray(parsed.savings.history)) ? parsed.savings.history : base.savings.history
       },
-      premium: typeof parsed.premium === "boolean" ? parsed.premium : base.premium
+      premium: typeof parsed.premium === "boolean" ? parsed.premium : base.premium,
+      subscription: (parsed.subscription && typeof parsed.subscription === "object")
+        ? { ...base.subscription, ...parsed.subscription }
+        : base.subscription
     };
   } catch (e) {
     console.error("Grand Livre : données locales illisibles, réinitialisation.", e);
@@ -1516,23 +1523,46 @@ function openAccountModal() {
 /* ---------------------------------------------------------------------
    26. MONÉTISATION — Cèdeàlépargne Plus
    Système de verrouillage des fonctions avancées. AUCUN paiement réel :
-   activatePremium() bascule juste un booléen local (state.premium), pour
+   activerPremium() bascule juste un booléen local (state.premium), pour
    que vous puissiez brancher un vrai système de paiement plus tard sans
    toucher au reste de l'app.
 
-   🔌 INTÉGRATION FUTURE (Stripe / PayPal / autre) :
-   Remplacez le corps de activatePremium() par :
+   🔌 INTÉGRATION FUTURE (Stripe recommandé / PayPal en option) :
+   Remplacez le corps de startStripeCheckout() / startPayPalCheckout() par :
      1. un appel à votre backend pour créer une session de paiement
-        (ex. Stripe Checkout Session, PayPal Order),
-     2. une redirection vers la page de paiement du prestataire,
-     3. côté serveur, un webhook confirme le paiement puis met à jour
-        le statut d'abonnement de l'utilisateur dans votre base de données,
-     4. au retour sur l'app, appelez applyPremiumState(true) (et non
-        directement activatePremium()) une fois le paiement confirmé par
-        le serveur — jamais en se fiant uniquement au navigateur.
+        (ex. Stripe Checkout Session via stripe.checkout.sessions.create,
+        ou un ordre PayPal via l'API Orders v2),
+     2. une redirection vers la page de paiement du prestataire
+        (Stripe renvoie une `url` de session à utiliser avec
+        `window.location.href = session.url`),
+     3. côté serveur (jamais côté client), un webhook confirme le paiement
+        puis met à jour le statut d'abonnement de l'utilisateur en base,
+     4. au retour sur l'app, appelez applyPremiumState(true) UNIQUEMENT
+        après confirmation du serveur — jamais en se fiant au seul
+        navigateur, sans quoi n'importe qui pourrait s'auto-activer.
    Le reste du code (verrous, overlays, écran Plus) n'a pas besoin de
-   changer : il ne dépend que de state.premium.
+   changer : il ne dépend que de state.premium et de isPremium().
    --------------------------------------------------------------------- */
+
+// Emplacement pour vos futures clés API. Ne JAMAIS y mettre de clé secrète
+// (clé privée Stripe, etc.) : seules les clés PUBLIQUES ont leur place ici,
+// car ce fichier est visible par n'importe qui dans le navigateur. Toute
+// création de session de paiement doit être faite côté serveur.
+const PAYMENT_CONFIG = {
+  stripe: {
+    // Clé PUBLIQUE Stripe (commence par "pk_"), jamais la clé secrète "sk_".
+    publishableKey: "pk_test_REPLACE_ME",
+    // Identifiant du prix créé dans le dashboard Stripe (ex. "price_1AbC...").
+    priceId: "price_REPLACE_ME",
+    // URL de votre endpoint backend qui crée la session de paiement.
+    checkoutEndpoint: "/api/create-stripe-checkout-session"
+  },
+  paypal: {
+    // Client ID PUBLIC de votre application PayPal (developer.paypal.com).
+    clientId: "REPLACE_ME_PAYPAL_CLIENT_ID",
+    checkoutEndpoint: "/api/create-paypal-order"
+  }
+};
 
 // Liste des fonctions verrouillées : chaque entrée correspond à un
 // data-premium-feature posé dans index.html sur la carte concernée.
@@ -1546,17 +1576,25 @@ const PREMIUM_FEATURES = {
 
 const PREMIUM_LOCK_MESSAGE = "Fonction Premium — disponible dans la version Cèdeàlépargne Plus.";
 
+// Renvoie true si l'utilisateur a un abonnement Cèdeàlépargne Plus actif.
+// À utiliser partout dans le code plutôt que de lire state.premium directement,
+// pour que le jour où la logique change (ex. date d'expiration d'abonnement),
+// un seul endroit soit à modifier.
+function isPremium() {
+  return !!state.premium;
+}
+
 // Injecte (ou retire) l'overlay de verrouillage sur chaque carte premium,
 // selon l'état d'abonnement. Idempotent : peut être appelé à chaque render.
 function applyPremiumLocks() {
-  document.body.classList.toggle("is-premium", !!state.premium);
+  document.body.classList.toggle("is-premium", isPremium());
 
   document.querySelectorAll("[data-premium-feature]").forEach(card => {
     const key = card.dataset.premiumFeature;
     const meta = PREMIUM_FEATURES[key] || { label: card.dataset.premiumLabel || "Fonction Premium", icon: "fa-lock" };
 
     let overlay = card.querySelector(".locked-overlay");
-    if (state.premium) {
+    if (isPremium()) {
       if (overlay) overlay.remove(); // plus besoin de l'overlay une fois débloqué
       return;
     }
@@ -1584,50 +1622,203 @@ function goToPremiumScreen(featureLabel) {
   if (featureLabel) showToast(`${featureLabel} — ${PREMIUM_LOCK_MESSAGE}`, "fa-crown");
 }
 
-// Bascule réellement l'état premium (utilisé par activatePremium/deactivatePremium
-// ET par un futur retour de paiement confirmé côté serveur).
-function applyPremiumState(isPremium) {
-  state.premium = !!isPremium;
+// Bascule réellement l'état premium (utilisée par activerPremium()/
+// desactiverPremium() ET par un futur retour de paiement confirmé côté serveur).
+function applyPremiumState(premiumActif) {
+  state.premium = !!premiumActif;
   saveState();
   applyPremiumLocks();
   renderPremiumScreen();
 }
 
-// ⚠️ DÉMO UNIQUEMENT — aucun paiement réel n'est déclenché ici.
-function activatePremium() {
+// ⚠️ DÉMO UNIQUEMENT — n'active PAS un vrai abonnement.
+// `meta` permet de renseigner les infos renvoyées par un futur serveur
+// (ex. { provider: "stripe", stripeCustomerId, stripeSubscriptionId }).
+// En production, n'appelez JAMAIS cette fonction directement depuis un clic :
+// passez par le flux de paiement (openStripeCheckoutModal → confirmation
+// serveur), qui n'appellera applyPremiumState(true, meta) qu'après
+// vérification réelle du paiement.
+function activerPremium(meta) {
+  state.subscription = {
+    ...state.subscription,
+    provider: (meta && meta.provider) || "demo",
+    status: "active",
+    activatedAt: new Date().toISOString(),
+    stripeCustomerId: (meta && meta.stripeCustomerId) || null,
+    stripeSubscriptionId: (meta && meta.stripeSubscriptionId) || null
+  };
   applyPremiumState(true);
   showToast("Bienvenue dans Cèdeàlépargne Plus 👑", "fa-crown");
 }
 
 // Utilitaire de test pour repasser en gratuit sans devoir vider le localStorage.
-function deactivatePremium() {
+function desactiverPremium() {
+  state.subscription = { ...state.subscription, status: "inactive" };
   applyPremiumState(false);
   showToast("Retour à la version gratuite.", "fa-circle-check");
 }
 
-// Met à jour l'écran "Cèdeàlépargne Plus" (statut + bouton visible selon l'état).
+/* ---------------------------------------------------------------------
+   Intégration Stripe — Checkout simulé
+   Pour l'instant, aucune vraie fenêtre Stripe n'est ouverte : on affiche
+   une modale qui EN REPRODUIT L'APPARENCE (résumé de commande + champs de
+   carte factices), afin de pouvoir démontrer le parcours complet sans
+   toucher à une vraie API de paiement ni collecter de vraies données
+   bancaires.
+
+   🔌 POUR BRANCHER LA VRAIE INTÉGRATION STRIPE CHECKOUT (la plus simple) :
+   1. Créez un petit backend (Node.js/Express, ou une Cloud Function
+      Firebase) exposant PAYMENT_CONFIG.stripe.checkoutEndpoint, qui fait :
+        const session = await stripe.checkout.sessions.create({
+          mode: "subscription",
+          line_items: [{ price: PRICE_ID, quantity: 1 }],
+          success_url: "https://votre-app.com/?checkout=success",
+          cancel_url: "https://votre-app.com/?checkout=cancel",
+        });
+        res.json({ url: session.url });
+   2. Remplacez le corps de openStripeCheckoutModal() ci-dessous par :
+        const res = await fetch(PAYMENT_CONFIG.stripe.checkoutEndpoint, { method: "POST", ... });
+        const { url } = await res.json();
+        window.location.href = url; // redirige vers la vraie page Stripe Checkout
+      → Stripe gère alors lui-même la saisie de carte, dans SA page hébergée
+      (vous n'avez plus besoin des champs factices ci-dessous).
+   3. Sur success_url, un webhook Stripe (`checkout.session.completed`) déjà
+      reçu côté serveur aura confirmé le paiement ; votre backend renvoie
+      alors le customerId/subscriptionId à l'app (ex. via un appel à
+      /api/me), et VOUS appelez alors :
+        activerPremium({ provider: "stripe", stripeCustomerId, stripeSubscriptionId });
+      Ne faites jamais confiance à un simple retour d'URL sans vérification
+      serveur : n'importe qui pourrait sinon appeler activerPremium() lui-même.
+   --------------------------------------------------------------------- */
+
+function startStripeCheckout() {
+  console.info("[Stripe] Configuration actuelle (clés à remplacer) :", PAYMENT_CONFIG.stripe);
+  openStripeCheckoutModal();
+}
+
+// Construit et affiche la fenêtre de paiement simulée (réutilise le
+// système de modale déjà utilisé ailleurs dans l'app pour rester cohérent
+// visuellement — mêmes cartes, mêmes boutons, mêmes animations).
+function openStripeCheckoutModal() {
+  const bodyHtml = `
+    <div class="stripe-sim__summary">
+      <span>Cèdeàlépargne Plus — mensuel</span>
+      <strong>4,99&nbsp;€</strong>
+    </div>
+    <form id="stripe-sim-form" class="form">
+      <div class="form__field">
+        <label for="stripe-sim-card">Numéro de carte</label>
+        <input type="text" id="stripe-sim-card" inputmode="numeric" placeholder="4242 4242 4242 4242" maxlength="19" required autocomplete="off">
+      </div>
+      <div class="stripe-sim__field-row">
+        <div class="form__field">
+          <label for="stripe-sim-expiry">Expiration</label>
+          <input type="text" id="stripe-sim-expiry" placeholder="MM / AA" maxlength="7" required autocomplete="off">
+        </div>
+        <div class="form__field">
+          <label for="stripe-sim-cvc">CVC</label>
+          <input type="text" id="stripe-sim-cvc" inputmode="numeric" placeholder="123" maxlength="4" required autocomplete="off">
+        </div>
+      </div>
+      <button type="submit" class="btn btn--premium btn--large" id="stripe-sim-submit">Payer par carte bancaire</button>
+      <p class="payment-options__secure"><i class="fa-solid fa-lock"></i> Paiement sécurisé</p>
+      <p class="stripe-sim__disclaimer">Démonstration uniquement — aucune donnée bancaire n'est envoyée ni conservée.</p>
+    </form>`;
+
+  openModal("Paiement — Cèdeàlépargne Plus", bodyHtml, () => {
+    const form = $("stripe-sim-form");
+    if (!form) return;
+    form.addEventListener("submit", e => {
+      e.preventDefault();
+      simulateStripePayment($("stripe-sim-submit"));
+    });
+  });
+}
+
+// Simule le délai de traitement d'un vrai paiement (retour du serveur de
+// paiement), avec un état de chargement sur le bouton, puis active Premium.
+function simulateStripePayment(submitBtn) {
+  if (submitBtn) {
+    submitBtn.classList.add("btn--loading");
+    submitBtn.innerHTML = `<span class="btn__spinner"></span> Traitement...`;
+  }
+
+  // TODO (intégration réelle) : ce setTimeout représente l'attente de la
+  // confirmation serveur (webhook Stripe). Remplacez-le par un vrai appel
+  // réseau — voir le commentaire au-dessus de openStripeCheckoutModal().
+  setTimeout(() => {
+    closeModal();
+    activerPremium({
+      provider: "stripe",
+      // Identifiants factices, uniquement pour illustrer la structure
+      // attendue une fois un vrai backend Stripe branché.
+      stripeCustomerId: "cus_demo_" + generateId(),
+      stripeSubscriptionId: "sub_demo_" + generateId()
+    });
+  }, 900);
+}
+
+// --- Point d'entrée PayPal (structure prête, non connectée) ---
+function startPayPalCheckout() {
+  console.info("[PayPal] Configuration actuelle :", PAYMENT_CONFIG.paypal);
+  // TODO (intégration réelle) :
+  //   Charger le SDK PayPal (<script src="https://www.paypal.com/sdk/js?client-id=...">)
+  //   puis utiliser paypal.Buttons({ createOrder, onApprove }).render(...)
+  //   onApprove doit appeler votre backend pour vérifier la capture du
+  //   paiement AVANT d'appeler activerPremium({ provider: "paypal" }).
+  showToast("PayPal n'est pas encore connecté — activation en mode démonstration.", "fa-paypal");
+  activerPremium({ provider: "paypal" });
+}
+
+// Met à jour l'écran "Cèdeàlépargne Plus" (statut + boutons visibles selon l'état).
+// Met à jour l'écran "Cèdeàlépargne Plus" (statut, confirmation, boutons
+// visibles selon l'état). Purement visuel : ne modifie jamais state.premium.
 function renderPremiumScreen() {
   const statusEl = $("premium-status");
-  const ctaBtn = $("premium-cta-btn");
+  const confirmationEl = $("premium-confirmation");
+  const stripeBtn = $("pay-stripe-btn");
+  const paypalBtn = $("pay-paypal-btn");
   const downgradeBtn = $("premium-downgrade-btn");
 
   if (statusEl) {
-    statusEl.innerHTML = state.premium
+    statusEl.innerHTML = isPremium()
       ? `<i class="fa-solid fa-circle-check"></i> Abonnement actif`
       : "";
   }
-  if (ctaBtn) ctaBtn.hidden = !!state.premium;
-  if (downgradeBtn) downgradeBtn.hidden = !state.premium;
+
+  // Message de confirmation après activation (demandé) : affiché uniquement
+  // quand l'abonnement est actif, avec l'animation d'entrée définie en CSS.
+  if (confirmationEl) confirmationEl.hidden = !isPremium();
+
+  if (stripeBtn) stripeBtn.hidden = isPremium();
+  if (paypalBtn) paypalBtn.hidden = isPremium();
+  if (downgradeBtn) downgradeBtn.hidden = !isPremium();
 }
 
 function bindPremium() {
   const bannerBtn = $("upgrade-banner-btn");
-  const ctaBtn = $("premium-cta-btn");
+  const heroCta = $("premium-hero-cta");
+  const stripeBtn = $("pay-stripe-btn");
+  const paypalBtn = $("pay-paypal-btn");
   const downgradeBtn = $("premium-downgrade-btn");
 
   if (bannerBtn) bannerBtn.addEventListener("click", () => goToPremiumScreen());
-  if (ctaBtn) ctaBtn.addEventListener("click", activatePremium);
-  if (downgradeBtn) downgradeBtn.addEventListener("click", deactivatePremium);
+
+  // Bouton "Passer en Premium" du bloc héro : fait défiler en douceur
+  // jusqu'au bloc de paiement, pour laisser le choix entre carte et
+  // PayPal (pas d'appel direct à un moyen de paiement en particulier).
+  if (heroCta) {
+    heroCta.addEventListener("click", () => {
+      const plan = $("premium-plan");
+      if (plan && typeof plan.scrollIntoView === "function") {
+        plan.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    });
+  }
+
+  if (stripeBtn) stripeBtn.addEventListener("click", startStripeCheckout);
+  if (paypalBtn) paypalBtn.addEventListener("click", startPayPalCheckout);
+  if (downgradeBtn) downgradeBtn.addEventListener("click", desactiverPremium);
 
   applyPremiumLocks();
   renderPremiumScreen();

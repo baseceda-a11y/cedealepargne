@@ -6,6 +6,13 @@
 <meta name="theme-color" content="#6C63FF">
 <title>Cèdeàlépargne</title>
 
+<!-- Favicon (logo.png à placer dans le même dossier que index.html).
+     rel="icon" couvre desktop + Android ; rel="apple-touch-icon" est
+     nécessaire en plus pour l'icône d'écran d'accueil sur iPhone/iPad
+     (Safari iOS ignore rel="icon" pour l'ajout à l'écran d'accueil). -->
+<link rel="icon" href="logo.png">
+<link rel="apple-touch-icon" href="logo.png">
+
 <!-- Polices -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -26,7 +33,13 @@
 <!-- ===================== EN-TÊTE ===================== -->
 <header class="topbar">
   <div class="topbar__brand">
-    <span class="topbar__mark"><i class="fa-solid fa-coins"></i></span>
+    <!-- Emplacement du logo : déposez votre fichier logo.png à la racine
+         du projet (à côté de index.html). Si le fichier est absent, l'image
+         se masque automatiquement (onerror) et l'icône de repli reste visible,
+         pour ne jamais afficher une image cassée. -->
+    <img src="logo.png" alt="Logo Cèdeàlépargne" class="app-logo" id="app-logo"
+         onerror="this.style.display='none'; document.getElementById('app-logo-fallback').style.display='grid';">
+    <span class="topbar__mark" id="app-logo-fallback"><i class="fa-solid fa-coins"></i></span>
     <div class="topbar__text">
       <h1 class="topbar__title brand-name">Cèdeàlépargne</h1>
       <p class="topbar__subtitle">Maîtrise ton budget, augmente ton épargne.</p>
@@ -347,22 +360,64 @@
 
   <!-- ===================== CÈDEÀLÉPARGNE PLUS (écran Premium) ===================== -->
   <section id="premium" class="panel">
+
+    <!-- Bloc "héro" : dégradé violet → rose → doré, halo animé derrière la couronne -->
     <div class="premium-hero fade-in-up">
+      <div class="premium-hero__glow" aria-hidden="true"></div>
       <i class="fa-solid fa-crown premium-hero__icon"></i>
       <h2 class="premium-hero__title">Cèdeàlépargne Plus</h2>
       <p class="premium-hero__tagline">Va plus loin dans la maîtrise de ton budget, avec l'IA à fond.</p>
       <div class="premium-hero__status" id="premium-status"><!-- rempli par app.js selon l'abonnement --></div>
+
+      <!-- Bouton "Passer en Premium" bien visible : fait défiler jusqu'au
+           bloc de paiement (voir bindPremium() dans app.js). Masqué une
+           fois l'abonnement actif. -->
+      <button type="button" class="btn btn--premium-cta" id="premium-hero-cta">
+        <i class="fa-solid fa-crown"></i> Passer en Premium
+      </button>
     </div>
 
+    <!-- Message de confirmation après activation — masqué par défaut,
+         affiché par renderPremiumScreen() dans app.js quand isPremium() -->
+    <div class="premium-confirmation fade-in-up" id="premium-confirmation" hidden>
+      <i class="fa-solid fa-circle-check"></i>
+      <div>
+        <strong>Abonnement Cèdeàlépargne Plus actif ✅</strong>
+        <span>Toutes les fonctions avancées sont débloquées. Merci pour votre confiance !</span>
+      </div>
+    </div>
+
+    <!-- Avantages Premium, présentés en grille visuelle (1 colonne mobile,
+         2 colonnes tablette/desktop — voir media queries dans style.css) -->
     <div class="card fade-in-up">
       <h2 class="card__title"><i class="fa-solid fa-list-check"></i> Ce que débloque Cèdeàlépargne Plus</h2>
-      <ul class="premium-feature-list">
-        <li><i class="fa-solid fa-magnifying-glass-chart"></i> <div><strong>Prévision IA avancée</strong><span>Projection à 30 jours affinée par la fréquence de vos revenus et dépenses.</span></div></li>
-        <li><i class="fa-solid fa-chart-pie"></i> <div><strong>Analyse IA des dépenses</strong><span>Répartition détaillée par catégorie et détection des postes à surveiller.</span></div></li>
-        <li><i class="fa-solid fa-rotate"></i> <div><strong>Analyse IA des abonnements</strong><span>Détection des abonnements récurrents et de leurs hausses de prix.</span></div></li>
-        <li><i class="fa-solid fa-chart-column"></i> <div><strong>Mode enveloppes avancé</strong><span>Comparatif entre enveloppes et recommandations de réajustement.</span></div></li>
-        <li><i class="fa-solid fa-robot"></i> <div><strong>Assistant IA avancé</strong><span>Réponses illimitées et personnalisées sur votre budget.</span></div></li>
-      </ul>
+      <div class="premium-feature-grid">
+        <div class="premium-feature-card">
+          <span class="premium-feature-card__icon"><i class="fa-solid fa-magnifying-glass-chart"></i></span>
+          <strong>Prévision IA avancée</strong>
+          <p>Projection à 30 jours affinée par la fréquence de vos revenus et dépenses.</p>
+        </div>
+        <div class="premium-feature-card">
+          <span class="premium-feature-card__icon"><i class="fa-solid fa-chart-pie"></i></span>
+          <strong>Analyse IA des dépenses</strong>
+          <p>Répartition détaillée par catégorie et détection des postes à surveiller.</p>
+        </div>
+        <div class="premium-feature-card">
+          <span class="premium-feature-card__icon"><i class="fa-solid fa-rotate"></i></span>
+          <strong>Analyse IA des abonnements</strong>
+          <p>Détection des abonnements récurrents et de leurs hausses de prix.</p>
+        </div>
+        <div class="premium-feature-card">
+          <span class="premium-feature-card__icon"><i class="fa-solid fa-chart-column"></i></span>
+          <strong>Mode enveloppes avancé</strong>
+          <p>Comparatif entre enveloppes et recommandations de réajustement.</p>
+        </div>
+        <div class="premium-feature-card premium-feature-card--wide">
+          <span class="premium-feature-card__icon"><i class="fa-solid fa-robot"></i></span>
+          <strong>Assistant IA avancé</strong>
+          <p>Réponses illimitées et personnalisées sur votre budget.</p>
+        </div>
+      </div>
     </div>
 
     <div class="card card--free-reminder fade-in-up">
@@ -370,16 +425,33 @@
       <p class="card__hint" style="margin:0">Ajout de transactions, solde, historique complet et enveloppes basiques restent 100% gratuits, sans limite de temps.</p>
     </div>
 
-    <div class="premium-plan fade-in-up">
+    <div class="premium-plan fade-in-up" id="premium-plan">
       <div class="premium-plan__price"><span>4,99&nbsp;€</span> / mois</div>
-      <button type="button" class="btn btn--premium btn--large" id="premium-cta-btn">
-        <i class="fa-solid fa-crown"></i> Activer Cèdeàlépargne Plus
-      </button>
+
+      <!-- Deux options de paiement préparées (structure uniquement — voir
+           PAYMENT_CONFIG dans app.js pour brancher de vraies clés API).
+           Le bouton principal ouvre une simulation de Stripe Checkout
+           (voir openStripeCheckoutModal() dans app.js). -->
+      <div class="payment-options">
+        <button type="button" class="btn btn--premium btn--large" id="pay-stripe-btn">
+          <i class="fa-solid fa-credit-card"></i> Payer par carte bancaire
+          <span class="payment-options__badge">Recommandé</span>
+        </button>
+        <button type="button" class="btn btn--paypal btn--large" id="pay-paypal-btn">
+          <i class="fa-brands fa-paypal"></i> Payer avec PayPal
+        </button>
+      </div>
+
       <p class="premium-plan__note">
         <i class="fa-solid fa-circle-info"></i>
-        Aucun paiement réel : ce bouton active une démonstration locale (aucune carte bancaire requise).
-        La structure est prête pour un futur module de paiement (Stripe, PayPal...).
+        Aucun paiement réel pour l'instant : le bouton "Payer par carte bancaire" ouvre une simulation
+        de fenêtre Stripe Checkout (<code>openStripeCheckoutModal()</code>), prête à être reliée à de
+        vraies clés API. PayPal suit la même logique via <code>startPayPalCheckout()</code>.
       </p>
+
+      <!-- Tout en bas, comme demandé : mention "paiement sécurisé" + petit cadenas -->
+      <p class="payment-options__secure"><i class="fa-solid fa-lock"></i> Paiement sécurisé</p>
+
       <button type="button" class="premium-plan__downgrade" id="premium-downgrade-btn" hidden>Revenir à la version gratuite (test)</button>
     </div>
   </section>

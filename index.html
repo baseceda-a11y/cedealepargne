@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#6C63FF">
+<title>Cèdeàlépargne</title>
+
+<!-- Polices -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+
+<!-- Icônes (Font Awesome via CDN) -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+<!-- Chart.js (CDN) pour le graphique circulaire -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<a class="skip-link" href="#main">Aller au contenu</a>
+
+<!-- ===================== EN-TÊTE ===================== -->
+<header class="topbar">
+  <div class="topbar__brand">
+    <span class="topbar__mark"><i class="fa-solid fa-coins"></i></span>
+    <div class="topbar__text">
+      <h1 class="topbar__title brand-name">Cèdeàlépargne</h1>
+      <p class="topbar__subtitle">Maîtrise ton budget, augmente ton épargne.</p>
+    </div>
+  </div>
+
+  <div class="topbar__actions">
+    <button id="theme-toggle" class="icon-btn" type="button" aria-label="Changer de thème">
+      <span id="theme-icon"><i class="fa-solid fa-moon"></i></span>
+    </button>
+
+    <!-- Astuce CSS pur (case à cocher) pour le menu hamburger mobile -->
+    <input type="checkbox" id="nav-toggle" class="nav-toggle-input">
+    <label for="nav-toggle" class="icon-btn nav-toggle-label" aria-label="Ouvrir le menu">
+      <i class="fa-solid fa-bars"></i>
+    </label>
+  </div>
+</header>
+
+<!-- ===================== NAVIGATION PAR ONGLETS ===================== -->
+<nav class="tabs" aria-label="Navigation principale" id="tabs-nav">
+  <div class="tabs__brand" aria-hidden="true">
+    <i class="fa-solid fa-coins"></i> <span class="brand-name">Cèdeàlépargne</span>
+  </div>
+  <button class="tab active" data-tab="dashboard" type="button"><i class="fa-solid fa-gauge-high"></i><span>Tableau de bord</span></button>
+  <button class="tab" data-tab="transactions" type="button"><i class="fa-solid fa-right-left"></i><span>Transactions</span></button>
+  <button class="tab" data-tab="import" type="button"><i class="fa-solid fa-wand-magic-sparkles"></i><span>Import IA</span></button>
+  <button class="tab" data-tab="enveloppes" type="button"><i class="fa-solid fa-envelope-open-text"></i><span>Enveloppes</span></button>
+  <button class="tab" data-tab="epargne" type="button"><i class="fa-solid fa-piggy-bank"></i><span>Objectifs &amp; Épargne</span></button>
+  <button class="tab" data-tab="assistant" type="button"><i class="fa-solid fa-robot"></i><span>Assistant IA</span></button>
+</nav>
+
+<main class="app" id="main">
+
+  <!-- ===================== TABLEAU DE BORD ===================== -->
+  <section id="dashboard" class="panel active">
+
+    <p class="dashboard-welcome">Bienvenue sur <span class="brand-name">Cèdeàlépargne</span> — maîtrise ton budget, augmente ton épargne.</p>
+
+    <!-- Carte "héro" : solde disponible, élément signature du design -->
+    <div class="hero-balance">
+      <div class="hero-balance__blob" aria-hidden="true"></div>
+      <div class="hero-balance__label"><i class="fa-solid fa-wallet"></i> Solde disponible</div>
+      <div class="hero-balance__value" id="solde-value">0,00 €</div>
+      <div class="hero-balance__meta">Mis à jour automatiquement à chaque transaction</div>
+    </div>
+
+    <!-- Mini-statistiques du mois -->
+    <div class="stat-grid">
+      <div class="stat-tile stat-tile--success">
+        <i class="fa-solid fa-arrow-trend-up"></i>
+        <div>
+          <span class="stat-tile__label">Revenus (mois)</span>
+          <span class="stat-tile__value" id="stat-revenus">0,00 €</span>
+        </div>
+      </div>
+      <div class="stat-tile stat-tile--danger">
+        <i class="fa-solid fa-arrow-trend-down"></i>
+        <div>
+          <span class="stat-tile__label">Dépenses (mois)</span>
+          <span class="stat-tile__value" id="stat-depenses">0,00 €</span>
+        </div>
+      </div>
+      <div class="stat-tile stat-tile--accent">
+        <i class="fa-solid fa-piggy-bank"></i>
+        <div>
+          <span class="stat-tile__label">Épargné (total)</span>
+          <span class="stat-tile__value" id="stat-epargne">0,00 €</span>
+        </div>
+      </div>
+      <div class="stat-tile stat-tile--primary">
+        <i class="fa-solid fa-scale-balanced"></i>
+        <div>
+          <span class="stat-tile__label">Solde disponible</span>
+          <span class="stat-tile__value" id="stat-solde">0,00 €</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="dashboard-grid">
+
+      <!-- Prévision IA -->
+      <div class="card fade-in-up">
+        <h2 class="card__title"><i class="fa-solid fa-magnifying-glass-chart"></i> Prévision IA à 30 jours</h2>
+        <p class="forecast-value" id="forecast-value">—</p>
+        <p class="forecast-explain" id="forecast-explain">Ajoutez quelques transactions pour obtenir une prévision.</p>
+      </div>
+
+      <!-- Graphique circulaire -->
+      <div class="card card--chart fade-in-up">
+        <h2 class="card__title"><i class="fa-solid fa-chart-pie"></i> Répartition par catégorie</h2>
+        <div class="chart-wrap">
+          <canvas id="category-chart"></canvas>
+        </div>
+        <p class="chart-empty" id="chart-empty">Aucune dépense enregistrée pour l'instant.</p>
+      </div>
+
+      <!-- Alertes intelligentes -->
+      <div class="card card--alerts fade-in-up">
+        <h2 class="card__title"><i class="fa-solid fa-bolt"></i> Alertes intelligentes</h2>
+        <ul id="alerts-list" class="alerts-list">
+          <li class="alerts-empty">Aucune alerte pour le moment.</li>
+        </ul>
+      </div>
+
+      <!-- Abonnements détectés -->
+      <div class="card card--subs fade-in-up">
+        <h2 class="card__title"><i class="fa-solid fa-rotate"></i> Abonnements détectés</h2>
+        <ul id="subs-list" class="subs-list">
+          <li class="subs-empty">Aucun abonnement détecté pour l'instant.</li>
+        </ul>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ===================== TRANSACTIONS ===================== -->
+  <section id="transactions" class="panel">
+    <div class="panel-grid">
+
+      <div class="card fade-in-up">
+        <h2 class="card__title"><i class="fa-solid fa-circle-plus"></i> Ajouter une transaction</h2>
+        <form id="transaction-form" class="form">
+          <div class="form__field form__field--toggle">
+            <label class="radio">
+              <input type="radio" name="type" value="depense" checked>
+              <span><i class="fa-solid fa-arrow-down"></i> Dépense</span>
+            </label>
+            <label class="radio">
+              <input type="radio" name="type" value="revenu">
+              <span><i class="fa-solid fa-arrow-up"></i> Revenu</span>
+            </label>
+          </div>
+
+          <div class="form__field">
+            <label for="tx-amount">Montant (€)</label>
+            <input type="number" id="tx-amount" step="0.01" min="0.01" required placeholder="0,00">
+          </div>
+
+          <div class="form__field">
+            <label for="tx-category">Catégorie</label>
+            <select id="tx-category" required></select>
+          </div>
+
+          <div class="form__field">
+            <label for="tx-date">Date</label>
+            <input type="date" id="tx-date" required>
+          </div>
+
+          <div class="form__field">
+            <label for="tx-desc">Description</label>
+            <input type="text" id="tx-desc" placeholder="Ex : Carrefour, Salaire juillet...">
+          </div>
+
+          <!-- Le champ "Fréquence" (Mensuel/Hebdomadaire/Journalier/Ponctuel)
+               est injecté automatiquement ici par app.js, juste avant ce bouton. -->
+          <button type="submit" class="btn btn--primary"><i class="fa-solid fa-plus"></i> Ajouter la transaction</button>
+        </form>
+      </div>
+
+      <div class="card card--table fade-in-up">
+        <h2 class="card__title"><i class="fa-solid fa-clock-rotate-left"></i> Historique des transactions</h2>
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Description</th>
+                <th>Catégorie</th>
+                <th>Montant</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="transactions-body">
+              <!-- rempli par app.js -->
+            </tbody>
+          </table>
+          <p class="table-empty" id="table-empty">Aucune transaction enregistrée.</p>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ===================== IMPORT / CATÉGORISATION IA ===================== -->
+  <section id="import" class="panel">
+    <div class="card fade-in-up">
+      <h2 class="card__title"><i class="fa-solid fa-wand-magic-sparkles"></i> Catégorisation automatique par IA</h2>
+      <p class="card__hint">
+        Collez vos dépenses (une par ligne), format libre, par exemple :<br>
+        <code>Carrefour 45.20 12/07/2026</code><br>
+        <code>Netflix 13.49</code>
+      </p>
+      <textarea id="import-textarea" class="textarea" rows="6" placeholder="Carrefour 45.20 12/07/2026&#10;Essence Total 60&#10;Netflix 13.49"></textarea>
+      <button id="import-analyze" type="button" class="btn btn--primary"><i class="fa-solid fa-sparkles"></i> Analyser avec l'IA</button>
+
+      <div id="import-results" class="import-results"></div>
+    </div>
+  </section>
+
+  <!-- ===================== ENVELOPPES ===================== -->
+  <section id="enveloppes" class="panel">
+    <div class="panel-grid">
+      <div class="card fade-in-up">
+        <h2 class="card__title"><i class="fa-solid fa-envelope-open-text"></i> Créer / modifier une enveloppe</h2>
+        <form id="envelope-form" class="form">
+          <div class="form__field">
+            <label for="env-category">Catégorie</label>
+            <select id="env-category" required></select>
+          </div>
+          <div class="form__field">
+            <label for="env-amount">Budget mensuel (€)</label>
+            <input type="number" id="env-amount" step="0.01" min="0" required placeholder="0,00">
+          </div>
+          <button type="submit" class="btn btn--primary"><i class="fa-solid fa-check"></i> Enregistrer l'enveloppe</button>
+        </form>
+      </div>
+
+      <div class="card card--table fade-in-up">
+        <h2 class="card__title"><i class="fa-solid fa-layer-group"></i> Mes enveloppes</h2>
+        <ul id="envelopes-list" class="envelopes-list">
+          <li class="envelopes-empty">Aucune enveloppe définie.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== OBJECTIFS & ÉPARGNE ===================== -->
+  <section id="epargne" class="panel">
+    <div class="panel-grid">
+
+      <div class="card fade-in-up">
+        <h2 class="card__title"><i class="fa-solid fa-piggy-bank"></i> Épargne</h2>
+        <p class="savings-total" id="savings-total">0,00 €</p>
+        <p class="card__hint">Transférez de l'argent disponible vers votre épargne.</p>
+        <form id="savings-form" class="form form--inline">
+          <input type="number" id="savings-amount" step="0.01" min="0.01" placeholder="Montant (€)" required>
+          <button type="submit" class="btn btn--secondary"><i class="fa-solid fa-sack-dollar"></i> Épargner</button>
+        </form>
+      </div>
+
+      <div class="card fade-in-up">
+        <h2 class="card__title"><i class="fa-solid fa-bullseye"></i> Nouvel objectif</h2>
+        <form id="goal-form" class="form">
+          <div class="form__field">
+            <label for="goal-name">Nom de l'objectif</label>
+            <input type="text" id="goal-name" required placeholder="Ex : Vacances, Fonds d'urgence...">
+          </div>
+          <div class="form__field">
+            <label for="goal-target">Montant cible (€)</label>
+            <input type="number" id="goal-target" step="0.01" min="1" required placeholder="1000">
+          </div>
+          <div class="form__field">
+            <label for="goal-deadline">Date limite</label>
+            <input type="date" id="goal-deadline" required>
+          </div>
+          <button type="submit" class="btn btn--primary"><i class="fa-solid fa-plus"></i> Créer l'objectif</button>
+        </form>
+      </div>
+
+      <div class="card card--table card--goals fade-in-up">
+        <h2 class="card__title"><i class="fa-solid fa-trophy"></i> Mes objectifs</h2>
+        <ul id="goals-list" class="goals-list">
+          <li class="goals-empty">Aucun objectif défini.</li>
+        </ul>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ===================== ASSISTANT IA ===================== -->
+  <section id="assistant" class="panel">
+    <div class="card card--assistant fade-in-up">
+      <h2 class="card__title"><i class="fa-solid fa-robot"></i> Assistant budget IA</h2>
+      <p class="card__hint">Posez une question, par exemple « Comment réduire mes dépenses ? »</p>
+
+      <div class="assistant-log" id="assistant-log">
+        <div class="assistant-msg assistant-msg--bot">
+          Bonjour ! Je peux vous aider à réduire vos dépenses, optimiser votre budget ou augmenter votre épargne. Que souhaitez-vous savoir ?
+        </div>
+      </div>
+
+      <div class="assistant-suggestions">
+        <button type="button" class="chip" data-question="Comment réduire mes dépenses ?"><i class="fa-solid fa-scissors"></i> Réduire mes dépenses</button>
+        <button type="button" class="chip" data-question="Comment optimiser mon budget ?"><i class="fa-solid fa-sliders"></i> Optimiser mon budget</button>
+        <button type="button" class="chip" data-question="Comment augmenter mon épargne ?"><i class="fa-solid fa-seedling"></i> Augmenter mon épargne</button>
+      </div>
+
+      <form id="assistant-form" class="form form--inline">
+        <input type="text" id="assistant-input" placeholder="Écrivez votre question..." required>
+        <button type="submit" class="btn btn--primary"><i class="fa-solid fa-paper-plane"></i></button>
+      </form>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <p class="footer__brand"><span class="brand-name">Cèdeàlépargne</span></p>
+  <p><i class="fa-solid fa-lock"></i> Toutes vos données restent enregistrées localement dans votre navigateur (localStorage). Aucune donnée n'est envoyée à un serveur.</p>
+</footer>
+
+<script src="app.js"></script>
+
+<!-- Petit script UNIQUEMENT dédié au confort d'affichage du menu mobile
+     (ouverture/fermeture au clic sur un onglet). Il ne touche à aucune
+     donnée ni logique de budget : toute cette logique reste dans app.js,
+     intact. -->
+<script>
+  document.querySelectorAll(".tab").forEach(function (tab) {
+    tab.addEventListener("click", function () {
+      var navToggle = document.getElementById("nav-toggle");
+      if (navToggle) navToggle.checked = false;
+    });
+  });
+</script>
+
+</body>
+</html>

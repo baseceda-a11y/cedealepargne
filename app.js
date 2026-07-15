@@ -76,7 +76,8 @@ function defaultState() {
     transactions: [], // { id, type: 'depense'|'revenu', amount, category, date, description, frequency }
     envelopes: [],    // { category, budget }
     goals: [],        // { id, name, target, deadline }
-    savings: { total: 0, history: [] } // { total, history: [{id, date, amount}] }
+    savings: { total: 0, history: [] }, // { total, history: [{id, date, amount}] }
+    premium: false    // abonnement "Cèdeàlépargne Plus" — voir section 27 (monétisation)
   };
 }
 
@@ -97,7 +98,8 @@ function loadState() {
       savings: {
         total: (parsed.savings && typeof parsed.savings.total === "number") ? parsed.savings.total : base.savings.total,
         history: (parsed.savings && Array.isArray(parsed.savings.history)) ? parsed.savings.history : base.savings.history
-      }
+      },
+      premium: typeof parsed.premium === "boolean" ? parsed.premium : base.premium
     };
   } catch (e) {
     console.error("Grand Livre : données locales illisibles, réinitialisation.", e);
@@ -443,6 +445,7 @@ function init() {
   bindAssistant();
   bindStatTiles();
   bindAuth();
+  bindPremium();
 
   const dateField = $("tx-date");
   if (dateField) dateField.value = todayISO();
@@ -1511,7 +1514,127 @@ function openAccountModal() {
 }
 
 /* ---------------------------------------------------------------------
-   26. DÉMARRAGE
+   26. MONÉTISATION — Cèdeàlépargne Plus
+   Système de verrouillage des fonctions avancées. AUCUN paiement réel :
+   activatePremium() bascule juste un booléen local (state.premium), pour
+   que vous puissiez brancher un vrai système de paiement plus tard sans
+   toucher au reste de l'app.
+
+   🔌 INTÉGRATION FUTURE (Stripe / PayPal / autre) :
+   Remplacez le corps de activatePremium() par :
+     1. un appel à votre backend pour créer une session de paiement
+        (ex. Stripe Checkout Session, PayPal Order),
+     2. une redirection vers la page de paiement du prestataire,
+     3. côté serveur, un webhook confirme le paiement puis met à jour
+        le statut d'abonnement de l'utilisateur dans votre base de données,
+     4. au retour sur l'app, appelez applyPremiumState(true) (et non
+        directement activatePremium()) une fois le paiement confirmé par
+        le serveur — jamais en se fiant uniquement au navigateur.
+   Le reste du code (verrous, overlays, écran Plus) n'a pas besoin de
+   changer : il ne dépend que de state.premium.
+   --------------------------------------------------------------------- */
+
+// Liste des fonctions verrouillées : chaque entrée correspond à un
+// data-premium-feature posé dans index.html sur la carte concernée.
+const PREMIUM_FEATURES = {
+  "forecast":            { label: "Prévision IA avancée",        icon: "fa-magnifying-glass-chart" },
+  "chart":               { label: "Analyse IA des dépenses",     icon: "fa-chart-pie" },
+  "subs":                { label: "Analyse IA des abonnements",  icon: "fa-rotate" },
+  "envelopes-advanced":  { label: "Mode enveloppes avancé",      icon: "fa-chart-column" },
+  "assistant":           { label: "Assistant IA avancé",         icon: "fa-robot" }
+};
+
+const PREMIUM_LOCK_MESSAGE = "Fonction Premium — disponible dans la version Cèdeàlépargne Plus.";
+
+// Injecte (ou retire) l'overlay de verrouillage sur chaque carte premium,
+// selon l'état d'abonnement. Idempotent : peut être appelé à chaque render.
+function applyPremiumLocks() {
+  document.body.classList.toggle("is-premium", !!state.premium);
+
+  document.querySelectorAll("[data-premium-feature]").forEach(card => {
+    const key = card.dataset.premiumFeature;
+    const meta = PREMIUM_FEATURES[key] || { label: card.dataset.premiumLabel || "Fonction Premium", icon: "fa-lock" };
+
+    let overlay = card.querySelector(".locked-overlay");
+    if (state.premium) {
+      if (overlay) overlay.remove(); // plus besoin de l'overlay une fois débloqué
+      return;
+    }
+    if (overlay) return; // déjà en place, rien à refaire
+
+    overlay = document.createElement("div");
+    overlay.className = "locked-overlay";
+    overlay.innerHTML = `
+      <span class="locked-overlay__icon"><i class="fa-solid ${meta.icon}"></i></span>
+      <span class="locked-overlay__title">${escapeHtml(meta.label)}</span>
+      <span class="locked-overlay__text">${escapeHtml(PREMIUM_LOCK_MESSAGE)}</span>
+      <button type="button" class="btn btn--premium">Découvrir Plus</button>`;
+    card.appendChild(overlay);
+
+    const btn = overlay.querySelector("button");
+    if (btn) btn.addEventListener("click", () => goToPremiumScreen(meta.label));
+  });
+}
+
+// Ouvre l'écran Premium (utile depuis un overlay ou la bannière) et affiche
+// le message de verrouillage en toast, pour renforcer visuellement l'info.
+function goToPremiumScreen(featureLabel) {
+  const premiumTab = document.querySelector('.tab[data-tab="premium"]');
+  if (premiumTab) premiumTab.click(); // réutilise la logique d'onglets déjà en place
+  if (featureLabel) showToast(`${featureLabel} — ${PREMIUM_LOCK_MESSAGE}`, "fa-crown");
+}
+
+// Bascule réellement l'état premium (utilisé par activatePremium/deactivatePremium
+// ET par un futur retour de paiement confirmé côté serveur).
+function applyPremiumState(isPremium) {
+  state.premium = !!isPremium;
+  saveState();
+  applyPremiumLocks();
+  renderPremiumScreen();
+}
+
+// ⚠️ DÉMO UNIQUEMENT — aucun paiement réel n'est déclenché ici.
+function activatePremium() {
+  applyPremiumState(true);
+  showToast("Bienvenue dans Cèdeàlépargne Plus 👑", "fa-crown");
+}
+
+// Utilitaire de test pour repasser en gratuit sans devoir vider le localStorage.
+function deactivatePremium() {
+  applyPremiumState(false);
+  showToast("Retour à la version gratuite.", "fa-circle-check");
+}
+
+// Met à jour l'écran "Cèdeàlépargne Plus" (statut + bouton visible selon l'état).
+function renderPremiumScreen() {
+  const statusEl = $("premium-status");
+  const ctaBtn = $("premium-cta-btn");
+  const downgradeBtn = $("premium-downgrade-btn");
+
+  if (statusEl) {
+    statusEl.innerHTML = state.premium
+      ? `<i class="fa-solid fa-circle-check"></i> Abonnement actif`
+      : "";
+  }
+  if (ctaBtn) ctaBtn.hidden = !!state.premium;
+  if (downgradeBtn) downgradeBtn.hidden = !state.premium;
+}
+
+function bindPremium() {
+  const bannerBtn = $("upgrade-banner-btn");
+  const ctaBtn = $("premium-cta-btn");
+  const downgradeBtn = $("premium-downgrade-btn");
+
+  if (bannerBtn) bannerBtn.addEventListener("click", () => goToPremiumScreen());
+  if (ctaBtn) ctaBtn.addEventListener("click", activatePremium);
+  if (downgradeBtn) downgradeBtn.addEventListener("click", deactivatePremium);
+
+  applyPremiumLocks();
+  renderPremiumScreen();
+}
+
+/* ---------------------------------------------------------------------
+   27. DÉMARRAGE
    Attend que le DOM soit prêt avant de toucher à quoi que ce soit,
    quel que soit l'endroit où <script src="app.js"> est placé dans
    index.html (tête ou fin de page).

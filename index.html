@@ -63,6 +63,7 @@
   <button class="tab" data-tab="enveloppes" type="button"><i class="fa-solid fa-envelope-open-text"></i><span>Enveloppes</span></button>
   <button class="tab" data-tab="epargne" type="button"><i class="fa-solid fa-piggy-bank"></i><span>Objectifs &amp; Épargne</span></button>
   <button class="tab" data-tab="assistant" type="button"><i class="fa-solid fa-robot"></i><span>Assistant IA</span></button>
+  <button class="tab tab--premium" data-tab="premium" type="button"><i class="fa-solid fa-crown"></i><span>Cèdeàlépargne Plus</span></button>
 </nav>
 
 <main class="app" id="main">
@@ -71,6 +72,15 @@
   <section id="dashboard" class="panel active">
 
     <p class="dashboard-welcome">Bienvenue sur <span class="brand-name">Cèdeàlépargne</span> — maîtrise ton budget, augmente ton épargne.</p>
+
+    <!-- Bannière Premium : masquée automatiquement par app.js si l'utilisateur est déjà en Plus -->
+    <div class="upgrade-banner" id="upgrade-banner">
+      <div class="upgrade-banner__text">
+        <span class="upgrade-banner__title"><i class="fa-solid fa-crown"></i> Cèdeàlépargne Plus</span>
+        <span class="upgrade-banner__hint">Prévision avancée, analyse des dépenses et des abonnements, assistant IA illimité.</span>
+      </div>
+      <button type="button" class="btn btn--premium" id="upgrade-banner-btn">Passer en Premium</button>
+    </div>
 
     <!-- Carte "héro" : solde disponible, élément signature du design -->
     <div class="hero-balance">
@@ -114,23 +124,23 @@
 
     <div class="dashboard-grid">
 
-      <!-- Prévision IA -->
-      <div class="card fade-in-up">
-        <h2 class="card__title"><i class="fa-solid fa-magnifying-glass-chart"></i> Prévision IA à 30 jours</h2>
+      <!-- Prévision IA — fonction Premium ("Prévision IA avancée") -->
+      <div class="card card--locked fade-in-up" data-premium-feature="forecast" data-premium-label="Prévision IA avancée">
+        <h2 class="card__title"><i class="fa-solid fa-magnifying-glass-chart"></i> Prévision IA à 30 jours <span class="premium-chip">PLUS</span></h2>
         <p class="forecast-value" id="forecast-value">—</p>
         <p class="forecast-explain" id="forecast-explain">Ajoutez quelques transactions pour obtenir une prévision.</p>
       </div>
 
-      <!-- Graphique circulaire -->
-      <div class="card card--chart fade-in-up">
-        <h2 class="card__title"><i class="fa-solid fa-chart-pie"></i> Répartition par catégorie</h2>
+      <!-- Graphique circulaire — fonction Premium ("Analyse IA des dépenses") -->
+      <div class="card card--chart card--locked fade-in-up" data-premium-feature="chart" data-premium-label="Analyse IA des dépenses">
+        <h2 class="card__title"><i class="fa-solid fa-chart-pie"></i> Répartition par catégorie <span class="premium-chip">PLUS</span></h2>
         <div class="chart-wrap">
           <canvas id="category-chart"></canvas>
         </div>
         <p class="chart-empty" id="chart-empty">Aucune dépense enregistrée pour l'instant.</p>
       </div>
 
-      <!-- Alertes intelligentes -->
+      <!-- Alertes intelligentes (fonction gratuite) -->
       <div class="card card--alerts fade-in-up">
         <h2 class="card__title"><i class="fa-solid fa-bolt"></i> Alertes intelligentes</h2>
         <ul id="alerts-list" class="alerts-list">
@@ -138,9 +148,9 @@
         </ul>
       </div>
 
-      <!-- Abonnements détectés -->
-      <div class="card card--subs fade-in-up">
-        <h2 class="card__title"><i class="fa-solid fa-rotate"></i> Abonnements détectés</h2>
+      <!-- Abonnements détectés — fonction Premium ("Analyse IA des abonnements") -->
+      <div class="card card--subs card--locked fade-in-up" data-premium-feature="subs" data-premium-label="Analyse IA des abonnements">
+        <h2 class="card__title"><i class="fa-solid fa-rotate"></i> Abonnements détectés <span class="premium-chip">PLUS</span></h2>
         <ul id="subs-list" class="subs-list">
           <li class="subs-empty">Aucun abonnement détecté pour l'instant.</li>
         </ul>
@@ -258,6 +268,13 @@
         </ul>
       </div>
     </div>
+
+    <!-- Mode enveloppes avancé — fonction Premium. Les enveloppes basiques
+         ci-dessus (créer / suivre / restant) demeurent gratuites. -->
+    <div class="card card--locked fade-in-up" data-premium-feature="envelopes-advanced" data-premium-label="Mode enveloppes avancé" style="margin-top:16px">
+      <h2 class="card__title"><i class="fa-solid fa-chart-column"></i> Analyse avancée des enveloppes <span class="premium-chip">PLUS</span></h2>
+      <p class="card__hint" style="margin:0">Comparatif entre enveloppes, alertes de dépassement anticipées et recommandations de réajustement automatique du budget.</p>
+    </div>
   </section>
 
   <!-- ===================== OBJECTIFS & ÉPARGNE ===================== -->
@@ -305,8 +322,8 @@
 
   <!-- ===================== ASSISTANT IA ===================== -->
   <section id="assistant" class="panel">
-    <div class="card card--assistant fade-in-up">
-      <h2 class="card__title"><i class="fa-solid fa-robot"></i> Assistant budget IA</h2>
+    <div class="card card--assistant card--locked fade-in-up" data-premium-feature="assistant" data-premium-label="Assistant IA avancé">
+      <h2 class="card__title"><i class="fa-solid fa-robot"></i> Assistant budget IA <span class="premium-chip">PLUS</span></h2>
       <p class="card__hint">Posez une question, par exemple « Comment réduire mes dépenses ? »</p>
 
       <div class="assistant-log" id="assistant-log">
@@ -325,6 +342,45 @@
         <input type="text" id="assistant-input" placeholder="Écrivez votre question..." required>
         <button type="submit" class="btn btn--primary"><i class="fa-solid fa-paper-plane"></i></button>
       </form>
+    </div>
+  </section>
+
+  <!-- ===================== CÈDEÀLÉPARGNE PLUS (écran Premium) ===================== -->
+  <section id="premium" class="panel">
+    <div class="premium-hero fade-in-up">
+      <i class="fa-solid fa-crown premium-hero__icon"></i>
+      <h2 class="premium-hero__title">Cèdeàlépargne Plus</h2>
+      <p class="premium-hero__tagline">Va plus loin dans la maîtrise de ton budget, avec l'IA à fond.</p>
+      <div class="premium-hero__status" id="premium-status"><!-- rempli par app.js selon l'abonnement --></div>
+    </div>
+
+    <div class="card fade-in-up">
+      <h2 class="card__title"><i class="fa-solid fa-list-check"></i> Ce que débloque Cèdeàlépargne Plus</h2>
+      <ul class="premium-feature-list">
+        <li><i class="fa-solid fa-magnifying-glass-chart"></i> <div><strong>Prévision IA avancée</strong><span>Projection à 30 jours affinée par la fréquence de vos revenus et dépenses.</span></div></li>
+        <li><i class="fa-solid fa-chart-pie"></i> <div><strong>Analyse IA des dépenses</strong><span>Répartition détaillée par catégorie et détection des postes à surveiller.</span></div></li>
+        <li><i class="fa-solid fa-rotate"></i> <div><strong>Analyse IA des abonnements</strong><span>Détection des abonnements récurrents et de leurs hausses de prix.</span></div></li>
+        <li><i class="fa-solid fa-chart-column"></i> <div><strong>Mode enveloppes avancé</strong><span>Comparatif entre enveloppes et recommandations de réajustement.</span></div></li>
+        <li><i class="fa-solid fa-robot"></i> <div><strong>Assistant IA avancé</strong><span>Réponses illimitées et personnalisées sur votre budget.</span></div></li>
+      </ul>
+    </div>
+
+    <div class="card card--free-reminder fade-in-up">
+      <h2 class="card__title"><i class="fa-solid fa-heart"></i> Toujours gratuit</h2>
+      <p class="card__hint" style="margin:0">Ajout de transactions, solde, historique complet et enveloppes basiques restent 100% gratuits, sans limite de temps.</p>
+    </div>
+
+    <div class="premium-plan fade-in-up">
+      <div class="premium-plan__price"><span>4,99&nbsp;€</span> / mois</div>
+      <button type="button" class="btn btn--premium btn--large" id="premium-cta-btn">
+        <i class="fa-solid fa-crown"></i> Activer Cèdeàlépargne Plus
+      </button>
+      <p class="premium-plan__note">
+        <i class="fa-solid fa-circle-info"></i>
+        Aucun paiement réel : ce bouton active une démonstration locale (aucune carte bancaire requise).
+        La structure est prête pour un futur module de paiement (Stripe, PayPal...).
+      </p>
+      <button type="button" class="premium-plan__downgrade" id="premium-downgrade-btn" hidden>Revenir à la version gratuite (test)</button>
     </div>
   </section>
 

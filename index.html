@@ -34,15 +34,21 @@
   </div>
 
   <div class="topbar__actions">
+    <button id="auth-toggle" class="icon-btn" type="button" aria-label="Connexion">
+      <i class="fa-solid fa-user"></i>
+    </button>
+
     <button id="theme-toggle" class="icon-btn" type="button" aria-label="Changer de thème">
       <span id="theme-icon"><i class="fa-solid fa-moon"></i></span>
     </button>
 
-    <!-- Astuce CSS pur (case à cocher) pour le menu hamburger mobile -->
-    <input type="checkbox" id="nav-toggle" class="nav-toggle-input">
-    <label for="nav-toggle" class="icon-btn nav-toggle-label" aria-label="Ouvrir le menu">
+    <!-- Bouton hamburger : ouverture/fermeture gérée en JS dans app.js
+         (l'ancienne astuce CSS "case à cocher" ne fonctionnait pas car la
+         case n'était pas un frère direct de <nav class="tabs">). -->
+    <button id="nav-toggle" class="icon-btn nav-toggle-label" type="button"
+            aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="tabs-nav">
       <i class="fa-solid fa-bars"></i>
-    </label>
+    </button>
   </div>
 </header>
 
@@ -74,36 +80,36 @@
       <div class="hero-balance__meta">Mis à jour automatiquement à chaque transaction</div>
     </div>
 
-    <!-- Mini-statistiques du mois -->
+    <!-- Mini-statistiques du mois : cliquables (voir openStatDetail() dans app.js) -->
     <div class="stat-grid">
-      <div class="stat-tile stat-tile--success">
+      <button type="button" class="stat-tile stat-tile--success" data-stat="revenus">
         <i class="fa-solid fa-arrow-trend-up"></i>
         <div>
           <span class="stat-tile__label">Revenus (mois)</span>
           <span class="stat-tile__value" id="stat-revenus">0,00 €</span>
         </div>
-      </div>
-      <div class="stat-tile stat-tile--danger">
+      </button>
+      <button type="button" class="stat-tile stat-tile--danger" data-stat="depenses">
         <i class="fa-solid fa-arrow-trend-down"></i>
         <div>
           <span class="stat-tile__label">Dépenses (mois)</span>
           <span class="stat-tile__value" id="stat-depenses">0,00 €</span>
         </div>
-      </div>
-      <div class="stat-tile stat-tile--accent">
+      </button>
+      <button type="button" class="stat-tile stat-tile--accent" data-stat="epargne">
         <i class="fa-solid fa-piggy-bank"></i>
         <div>
           <span class="stat-tile__label">Épargné (total)</span>
           <span class="stat-tile__value" id="stat-epargne">0,00 €</span>
         </div>
-      </div>
-      <div class="stat-tile stat-tile--primary">
+      </button>
+      <button type="button" class="stat-tile stat-tile--primary" data-stat="solde">
         <i class="fa-solid fa-scale-balanced"></i>
         <div>
           <span class="stat-tile__label">Solde disponible</span>
           <span class="stat-tile__value" id="stat-solde">0,00 €</span>
         </div>
-      </div>
+      </button>
     </div>
 
     <div class="dashboard-grid">
@@ -329,20 +335,12 @@
   <p><i class="fa-solid fa-lock"></i> Toutes vos données restent enregistrées localement dans votre navigateur (localStorage). Aucune donnée n'est envoyée à un serveur.</p>
 </footer>
 
-<script src="app.js"></script>
+<!-- Conteneurs génériques utilisés par app.js pour les fenêtres modales
+     (détail des tuiles, connexion/inscription) et les notifications. -->
+<div id="modal-root"></div>
+<div id="toast-root" aria-live="polite"></div>
 
-<!-- Petit script UNIQUEMENT dédié au confort d'affichage du menu mobile
-     (ouverture/fermeture au clic sur un onglet). Il ne touche à aucune
-     donnée ni logique de budget : toute cette logique reste dans app.js,
-     intact. -->
-<script>
-  document.querySelectorAll(".tab").forEach(function (tab) {
-    tab.addEventListener("click", function () {
-      var navToggle = document.getElementById("nav-toggle");
-      if (navToggle) navToggle.checked = false;
-    });
-  });
-</script>
+<script src="app.js"></script>
 
 </body>
 </html>

@@ -225,9 +225,13 @@ img, svg, canvas { max-width: 100%; }
 #theme-icon i { transition: transform 0.4s ease; display: inline-block; }
 [data-theme="dark"] #theme-icon i { transform: rotate(180deg); }
 
-/* Case à cocher cachée pilotant le menu hamburger (astuce CSS pur) */
-.nav-toggle-input { display: none; }
-.nav-toggle-label { display: grid; }
+/* Icône hamburger : légère rotation quand le menu est ouvert (feedback visuel) */
+.nav-toggle-label i { transition: transform 0.25s ease; }
+body.nav-open .nav-toggle-label i { transform: rotate(90deg); }
+body.nav-open .nav-toggle-label { background: var(--primary-soft); }
+
+/* Empêche le défilement de la page pendant qu'un menu/modale plein écran est ouvert */
+body.nav-open, body.modal-open { overflow: hidden; }
 
 /* ---------------------------------------------------------------------
    4. NAVIGATION PAR ONGLETS (barre mobile → menu déroulant / desktop → pilules)
@@ -245,12 +249,16 @@ img, svg, canvas { max-width: 100%; }
   background: var(--surface);
   border-bottom: 1px solid var(--border);
   padding: 0 10px;
-  transition: max-height 0.3s ease, padding var(--transition);
+  transition: max-height 0.3s ease, padding var(--transition), box-shadow var(--transition);
 }
 
-.nav-toggle-input:checked ~ .tabs {
+/* Ouverture du menu mobile : pilotée par app.js (classe "nav-open" sur <body>),
+   PAS par une case à cocher CSS (l'ancienne version était structurellement
+   cassée : la case n'était pas un frère direct de .tabs dans le DOM). */
+body.nav-open .tabs {
   max-height: 420px;
   padding: 8px 10px;
+  box-shadow: var(--shadow);
 }
 
 .tab {
@@ -421,7 +429,15 @@ img, svg, canvas { max-width: 100%; }
   padding: 14px;
   box-shadow: var(--shadow-sm);
   transition: transform var(--transition), box-shadow var(--transition);
+  /* Reset : les tuiles sont maintenant de vraies <button> cliquables */
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
+.stat-tile:active { transform: scale(0.97); }
 .stat-tile:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
 
 .stat-tile i {
@@ -786,3 +802,179 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .stat-grid { gap: 16px; }
   .dashboard-grid { gap: 20px; }
 }
+
+/* =========================================================================
+   23. FENÊTRES MODALES (détail des tuiles, connexion/inscription)
+   Mobile : plein écran type "bottom sheet". Desktop : carte centrée.
+   ========================================================================= */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(18, 20, 43, 0.55);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+  animation: backdropIn 0.2s ease;
+}
+
+@keyframes backdropIn { from { opacity: 0; } to { opacity: 1; } }
+
+.modal {
+  background: var(--surface);
+  width: 100%;
+  max-height: 88vh;
+  overflow-y: auto;
+  border-radius: 22px 22px 0 0;
+  padding: 20px;
+  box-shadow: var(--shadow-lg);
+  animation: modalUpMobile 0.28s cubic-bezier(.2,.8,.2,1);
+}
+
+@keyframes modalUpMobile {
+  from { transform: translateY(100%); }
+  to   { transform: translateY(0); }
+}
+
+.modal__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.modal__header h3 { font-family: var(--font-display); font-size: 1.1rem; font-weight: 800; }
+
+.modal__close {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.modal__close:hover { background: var(--danger-soft); color: var(--danger); }
+
+.modal__body { display: flex; flex-direction: column; gap: 16px; }
+
+/* Liste d'éléments détaillés (transactions/épargne) dans une modale, avec suppression */
+.modal-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.modal-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+  font-size: 0.85rem;
+  animation: fadeInUp 0.25s ease both;
+}
+.modal-list .modal-list__meta { color: var(--ink-soft); font-size: 0.74rem; }
+.modal-list__empty { color: var(--ink-soft); font-size: 0.85rem; text-align: center; padding: 12px 0; }
+
+.modal-summary { display: flex; flex-direction: column; gap: 10px; }
+.modal-summary__row { display: flex; justify-content: space-between; font-size: 0.92rem; padding: 8px 0; border-bottom: 1px dashed var(--border); }
+.modal-summary__row:last-child { border-bottom: none; font-weight: 700; }
+
+.modal-shortcuts { display: flex; flex-wrap: wrap; gap: 8px; }
+
+@media (min-width: 640px) {
+  .modal-backdrop { align-items: center; padding: 20px; }
+  .modal { max-width: 440px; border-radius: var(--radius-lg); animation: modalPopDesktop 0.22s cubic-bezier(.2,.8,.2,1); }
+  @keyframes modalPopDesktop {
+    from { opacity: 0; transform: translateY(12px) scale(0.97); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+}
+
+/* =========================================================================
+   24. NOTIFICATIONS (toasts) — ex. message de bienvenue après connexion
+   ========================================================================= */
+
+#toast-root {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(92vw, 380px);
+  pointer-events: none;
+}
+
+.toast {
+  background: var(--ink);
+  color: var(--surface);
+  padding: 14px 18px;
+  border-radius: var(--radius-sm);
+  font-size: 0.86rem;
+  font-weight: 600;
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  animation: toastIn 0.3s cubic-bezier(.2,.8,.2,1), toastOut 0.3s ease 3.7s forwards;
+}
+[data-theme="dark"] .toast { background: var(--surface-2); color: var(--ink); border: 1px solid var(--border); }
+.toast i { color: var(--accent); }
+
+@keyframes toastIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes toastOut { to { opacity: 0; transform: translateY(8px); } }
+
+/* =========================================================================
+   25. AUTHENTIFICATION (connexion / inscription — stockage local)
+   ========================================================================= */
+
+.auth-tabs { display: flex; gap: 6px; background: var(--surface-2); padding: 4px; border-radius: 999px; margin-bottom: 4px; }
+.auth-tab {
+  flex: 1;
+  border: none;
+  background: transparent;
+  padding: 9px 12px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.84rem;
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: background var(--transition), color var(--transition);
+}
+.auth-tab.active { background: var(--surface); color: var(--primary); box-shadow: var(--shadow-sm); }
+
+.auth-error {
+  background: var(--danger-soft);
+  color: var(--danger);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.auth-note { font-size: 0.72rem; color: var(--ink-soft); line-height: 1.5; display: flex; gap: 6px; align-items: flex-start; }
+.auth-note i { margin-top: 2px; color: var(--primary); }
+
+.user-badge {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--primary-soft);
+  border-radius: var(--radius-sm);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+.user-badge__avatar {
+  width: 34px; height: 34px; border-radius: 50%;
+  background: var(--gradient); color: #fff;
+  display: grid; place-items: center; font-weight: 800; flex-shrink: 0;
+}
+
+#auth-toggle.is-authenticated { background: var(--gradient); color: #fff; }
+

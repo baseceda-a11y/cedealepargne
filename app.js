@@ -433,6 +433,7 @@ function init() {
   if (migrated) saveState();
 
   bindTabs();
+  bindMobileNav();
   bindTheme();
   bindTransactionForm();
   bindImportIA();
@@ -440,6 +441,8 @@ function init() {
   bindSavingsForm();
   bindGoalForm();
   bindAssistant();
+  bindStatTiles();
+  bindAuth();
 
   const dateField = $("tx-date");
   if (dateField) dateField.value = todayISO();
@@ -532,6 +535,33 @@ function injectFrequencyField() {
   else form.appendChild(field);
 }
 
+// Logique d'ajout d'une transaction, partagée par le formulaire principal
+// (onglet Transactions) ET par les mini-formulaires des fenêtres modales
+// ouvertes depuis les tuiles du tableau de bord (voir section 22).
+// Retourne true si l'ajout a réussi, false sinon (et affiche une alerte).
+function addTransactionFromFields({ type, amount, category, date, description, frequency }) {
+  if (!amount || amount <= 0) {
+    alert("Merci de saisir un montant valide (supérieur à 0).");
+    return false;
+  }
+  if (!category) {
+    alert("Merci de choisir une catégorie.");
+    return false;
+  }
+  state.transactions.push({
+    id: generateId(),
+    type,
+    amount,
+    category,
+    date: date || todayISO(),
+    description: (description || "").trim(),
+    frequency: frequency || "ponctuel"
+  });
+  saveState();
+  renderAll(); // met à jour immédiatement solde, prévision, alertes, graphique, enveloppes...
+  return true;
+}
+
 function bindTransactionForm() {
   const form = $("transaction-form");
   if (!form) return;
@@ -549,22 +579,12 @@ function bindTransactionForm() {
     const amount = parseFloat(($("tx-amount") || {}).value);
     const category = ($("tx-category") || {}).value;
     const date = ($("tx-date") || {}).value || todayISO();
-    const description = (($("tx-desc") || {}).value || "").trim();
+    const description = ($("tx-desc") || {}).value || "";
     const frequencyEl = $("tx-frequency");
     const frequency = frequencyEl ? frequencyEl.value : "ponctuel";
 
-    if (!amount || amount <= 0) {
-      alert("Merci de saisir un montant valide (supérieur à 0).");
-      return;
-    }
-    if (!category) {
-      alert("Merci de choisir une catégorie.");
-      return;
-    }
-
-    state.transactions.push({ id: generateId(), type, amount, category, date, description, frequency });
-    saveState();
-    renderAll(); // met à jour immédiatement solde, prévision, alertes, graphique, enveloppes...
+    const success = addTransactionFromFields({ type, amount, category, date, description, frequency });
+    if (!success) return;
 
     form.reset();
     const dateField = $("tx-date");
@@ -735,6 +755,33 @@ function renderEnvelopes() {
    15. 5️⃣ ÉPARGNE
    --------------------------------------------------------------------- */
 
+// Ajoute un montant à l'épargne — partagé par le formulaire principal
+// (onglet Épargne) et la fenêtre modale ouverte depuis la tuile "Épargné".
+function addSavingsEntry(amount) {
+  if (!amount || amount <= 0) return false;
+  if (amount > soldeDisponible()) {
+    alert("Ce montant dépasse votre solde disponible.");
+    return false;
+  }
+  state.savings.total += amount;
+  state.savings.history.push({ id: generateId(), date: todayISO(), amount });
+  saveState();
+  renderAll();
+  return true;
+}
+
+// Supprime une entrée d'épargne (ex. erreur de saisie) et recalcule le total
+// à partir de l'historique restant, pour éviter tout écart cumulé.
+function deleteSavingsEntry(id) {
+  const before = state.savings.history.length;
+  state.savings.history = state.savings.history.filter(h => h.id !== id);
+  if (state.savings.history.length === before) return false;
+  state.savings.total = state.savings.history.reduce((s, h) => s + h.amount, 0);
+  saveState();
+  renderAll();
+  return true;
+}
+
 function bindSavingsForm() {
   const form = $("savings-form");
   if (!form) return;
@@ -742,16 +789,7 @@ function bindSavingsForm() {
   form.addEventListener("submit", e => {
     e.preventDefault();
     const amount = parseFloat(($("savings-amount") || {}).value);
-    if (!amount || amount <= 0) return;
-    if (amount > soldeDisponible()) {
-      alert("Ce montant dépasse votre solde disponible.");
-      return;
-    }
-    state.savings.total += amount;
-    state.savings.history.push({ id: generateId(), date: todayISO(), amount });
-    saveState();
-    renderAll();
-    form.reset();
+    if (addSavingsEntry(amount)) form.reset();
   });
 }
 
@@ -1023,7 +1061,457 @@ function renderAll() {
 }
 
 /* ---------------------------------------------------------------------
-   21. DÉMARRAGE
+   21. MENU MOBILE (hamburger)
+   Corrige le bug précédent : l'ancienne astuce CSS "case à cocher" ne
+   fonctionnait pas car la case n'était pas un frère direct de <nav
+   class="tabs"> dans le DOM (elle était imbriquée dans le header). Ici,
+   l'ouverture/fermeture est pilotée en JS via une classe "nav-open" sur
+   <body>, ce qui fonctionne quelle que soit la structure du DOM.
+   --------------------------------------------------------------------- */
+
+function bindMobileNav() {
+  const toggleBtn = $("nav-toggle");
+  const nav = $("tabs-nav");
+  if (!toggleBtn || !nav) return;
+
+  function openNav() {
+    document.body.classList.add("nav-open");
+    toggleBtn.setAttribute("aria-expanded", "true");
+  }
+  function closeNav() {
+    document.body.classList.remove("nav-open");
+    toggleBtn.setAttribute("aria-expanded", "false");
+  }
+  function isOpen() { return document.body.classList.contains("nav-open"); }
+
+  // Ouverture/fermeture au clic sur le bouton hamburger.
+  toggleBtn.addEventListener("click", e => {
+    e.stopPropagation(); // évite que le clic soit aussi vu comme "clic extérieur"
+    isOpen() ? closeNav() : openNav();
+  });
+
+  // Fermeture automatique quand on choisit un onglet du menu.
+  nav.querySelectorAll(".tab").forEach(tab => tab.addEventListener("click", closeNav));
+
+  // Fermeture au clic/tap en dehors du menu (overlay implicite).
+  document.addEventListener("click", e => {
+    if (!isOpen()) return;
+    if (nav.contains(e.target) || toggleBtn.contains(e.target)) return;
+    closeNav();
+  });
+
+  // Fermeture au clavier (accessibilité).
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && isOpen()) closeNav();
+  });
+}
+
+/* ---------------------------------------------------------------------
+   22. FENÊTRE MODALE GÉNÉRIQUE
+   Utilisée à la fois par le détail des tuiles du tableau de bord et par
+   la fenêtre de connexion/inscription. Plein écran ("bottom sheet") sur
+   mobile, carte centrée sur desktop (voir style.css section 23).
+   --------------------------------------------------------------------- */
+
+let lastFocusedBeforeModal = null;
+
+function openModal(title, bodyHtml, onMount) {
+  const root = $("modal-root");
+  if (!root) return;
+
+  lastFocusedBeforeModal = document.activeElement;
+
+  root.innerHTML = `
+    <div class="modal-backdrop" id="modal-backdrop">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title-text">
+        <div class="modal__header">
+          <h3 id="modal-title-text">${escapeHtml(title)}</h3>
+          <button type="button" class="modal__close" aria-label="Fermer"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="modal__body">${bodyHtml}</div>
+      </div>
+    </div>`;
+
+  document.body.classList.add("modal-open");
+
+  const backdrop = $("modal-backdrop");
+  if (backdrop) {
+    // Ferme uniquement si on clique sur le fond, pas sur le contenu de la modale.
+    backdrop.addEventListener("click", e => { if (e.target === backdrop) closeModal(); });
+  }
+  const closeBtn = root.querySelector(".modal__close");
+  if (closeBtn) closeBtn.addEventListener("click", closeModal);
+
+  if (typeof onMount === "function") onMount(root);
+}
+
+function closeModal() {
+  const root = $("modal-root");
+  if (root) root.innerHTML = "";
+  document.body.classList.remove("modal-open");
+  if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === "function") {
+    lastFocusedBeforeModal.focus();
+  }
+}
+
+// Fermeture au clavier, valable pour n'importe quelle modale ouverte.
+document.addEventListener("keydown", e => {
+  const root = $("modal-root");
+  if (e.key === "Escape" && root && root.innerHTML.trim() !== "") closeModal();
+});
+
+/* ---------------------------------------------------------------------
+   23. DÉTAIL INTERACTIF DES TUILES DU TABLEAU DE BORD
+   Cliquer sur "Revenus", "Dépenses", "Épargné" ou "Solde disponible"
+   ouvre une fenêtre détaillée avec ajout/suppression, au lieu de rester
+   sur un simple affichage statique.
+   --------------------------------------------------------------------- */
+
+function bindStatTiles() {
+  document.querySelectorAll(".stat-tile[data-stat]").forEach(tile => {
+    tile.addEventListener("click", () => openStatDetail(tile.dataset.stat));
+  });
+}
+
+function openStatDetail(kind) {
+  if (kind === "revenus") openTransactionTypeModal("revenu", "Revenus de ce mois-ci");
+  else if (kind === "depenses") openTransactionTypeModal("depense", "Dépenses de ce mois-ci");
+  else if (kind === "epargne") openSavingsModal();
+  else if (kind === "solde") openSoldeModal();
+}
+
+// --- Revenus / Dépenses : liste du mois + mini-formulaire d'ajout ---
+function openTransactionTypeModal(type, title) {
+  const items = transactionsThisMonth()
+    .filter(t => t.type === type)
+    .sort((a, b) => parseLocalDate(b.date) - parseLocalDate(a.date));
+
+  const listHtml = items.length
+    ? items.map(t => `
+        <li>
+          <span>${CATEGORY_META[t.category]?.icon || ""} ${escapeHtml(t.description) || t.category}
+            <span class="modal-list__meta">${parseLocalDate(t.date).toLocaleDateString("fr-FR")} · ${t.category}</span>
+          </span>
+          <span class="amount ${type === "depense" ? "value--danger" : "value--success"}">${formatCurrency(t.amount)}</span>
+          <button type="button" class="delete-btn" data-id="${t.id}" aria-label="Supprimer">🗑️</button>
+        </li>`).join("")
+    : `<li class="modal-list__empty">Aucune transaction ce mois-ci.</li>`;
+
+  const bodyHtml = `
+    <ul class="modal-list" id="modal-tx-list">${listHtml}</ul>
+    <form id="modal-tx-form" class="form">
+      <div class="form__field">
+        <label for="modal-tx-amount">Montant (€)</label>
+        <input type="number" id="modal-tx-amount" step="0.01" min="0.01" required placeholder="0,00">
+      </div>
+      <div class="form__field">
+        <label for="modal-tx-category">Catégorie</label>
+        <select id="modal-tx-category" required></select>
+      </div>
+      <div class="form__field">
+        <label for="modal-tx-desc">Description</label>
+        <input type="text" id="modal-tx-desc" placeholder="Ex : Carrefour, Salaire...">
+      </div>
+      <button type="submit" class="btn btn--primary"><i class="fa-solid fa-plus"></i> Ajouter</button>
+    </form>`;
+
+  openModal(title, bodyHtml, () => {
+    populateCategorySelect($("modal-tx-category"), type);
+
+    document.querySelectorAll("#modal-tx-list .delete-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        deleteTransaction(btn.dataset.id);
+        openTransactionTypeModal(type, title); // rouvre la modale avec la liste à jour
+      });
+    });
+
+    const form = $("modal-tx-form");
+    if (form) {
+      form.addEventListener("submit", e => {
+        e.preventDefault();
+        const amount = parseFloat(($("modal-tx-amount") || {}).value);
+        const category = ($("modal-tx-category") || {}).value;
+        const description = ($("modal-tx-desc") || {}).value || "";
+        const success = addTransactionFromFields({ type, amount, category, date: todayISO(), description, frequency: "ponctuel" });
+        if (success) openTransactionTypeModal(type, title); // rafraîchit la modale
+      });
+    }
+  });
+}
+
+// --- Épargné : historique des versements + ajout/suppression ---
+function openSavingsModal() {
+  const history = [...state.savings.history].sort((a, b) => parseLocalDate(b.date) - parseLocalDate(a.date));
+
+  const listHtml = history.length
+    ? history.map(h => `
+        <li>
+          <span>Versement <span class="modal-list__meta">${parseLocalDate(h.date).toLocaleDateString("fr-FR")}</span></span>
+          <span class="amount value--accent">${formatCurrency(h.amount)}</span>
+          <button type="button" class="delete-btn" data-id="${h.id}" aria-label="Supprimer">🗑️</button>
+        </li>`).join("")
+    : `<li class="modal-list__empty">Aucun versement pour l'instant.</li>`;
+
+  const bodyHtml = `
+    <div class="modal-summary__row" style="border:none; padding:0 0 4px;">
+      <span>Total épargné</span><span>${formatCurrency(state.savings.total)}</span>
+    </div>
+    <ul class="modal-list" id="modal-savings-list">${listHtml}</ul>
+    <form id="modal-savings-form" class="form form--inline">
+      <input type="number" id="modal-savings-amount" step="0.01" min="0.01" placeholder="Montant (€)" required>
+      <button type="submit" class="btn btn--secondary"><i class="fa-solid fa-sack-dollar"></i> Épargner</button>
+    </form>`;
+
+  openModal("Épargne", bodyHtml, () => {
+    document.querySelectorAll("#modal-savings-list .delete-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        deleteSavingsEntry(btn.dataset.id);
+        openSavingsModal();
+      });
+    });
+    const form = $("modal-savings-form");
+    if (form) {
+      form.addEventListener("submit", e => {
+        e.preventDefault();
+        const amount = parseFloat(($("modal-savings-amount") || {}).value);
+        if (addSavingsEntry(amount)) openSavingsModal();
+      });
+    }
+  });
+}
+
+// --- Solde disponible : résumé (valeur calculée, pas éditable directement) ---
+function openSoldeModal() {
+  const bodyHtml = `
+    <div class="modal-summary">
+      <div class="modal-summary__row"><span>Revenus (mois)</span><span>${formatCurrency(sumBy(transactionsThisMonth(), "revenu"))}</span></div>
+      <div class="modal-summary__row"><span>Dépenses (mois)</span><span>${formatCurrency(sumBy(transactionsThisMonth(), "depense"))}</span></div>
+      <div class="modal-summary__row"><span>Épargné (total)</span><span>${formatCurrency(state.savings.total)}</span></div>
+      <div class="modal-summary__row"><span>Solde disponible</span><span>${formatCurrency(soldeDisponible())}</span></div>
+    </div>
+    <p class="card__hint" style="margin:0">Le solde disponible est une valeur calculée (revenus − dépenses − épargne) : pour le faire varier, ajoutez ou supprimez des transactions ou des versements d'épargne ci-dessous.</p>
+    <div class="modal-shortcuts">
+      <button type="button" class="btn btn--secondary" id="modal-shortcut-revenus"><i class="fa-solid fa-arrow-trend-up"></i> Voir les revenus</button>
+      <button type="button" class="btn btn--secondary" id="modal-shortcut-depenses"><i class="fa-solid fa-arrow-trend-down"></i> Voir les dépenses</button>
+    </div>`;
+
+  openModal("Solde disponible", bodyHtml, () => {
+    const btnR = $("modal-shortcut-revenus");
+    const btnD = $("modal-shortcut-depenses");
+    if (btnR) btnR.addEventListener("click", () => openTransactionTypeModal("revenu", "Revenus de ce mois-ci"));
+    if (btnD) btnD.addEventListener("click", () => openTransactionTypeModal("depense", "Dépenses de ce mois-ci"));
+  });
+}
+
+/* ---------------------------------------------------------------------
+   24. NOTIFICATIONS (toasts)
+   --------------------------------------------------------------------- */
+
+function showToast(message, icon) {
+  const root = $("toast-root");
+  if (!root) return;
+  const toast = document.createElement("div");
+  toast.className = "toast";
+  toast.innerHTML = `<i class="fa-solid ${icon || "fa-circle-check"}"></i><span>${escapeHtml(message)}</span>`;
+  root.appendChild(toast);
+  // Le CSS anime l'apparition/disparition ; on retire l'élément du DOM une fois fini.
+  setTimeout(() => toast.remove(), 4200);
+}
+
+/* ---------------------------------------------------------------------
+   25. AUTHENTIFICATION LOCALE (connexion / inscription)
+   Structure "prête" pour une future intégration API (Firebase, Supabase...).
+   ⚠️ IMPORTANT : ceci n'est PAS un système sécurisé. Les mots de passe sont
+   simplement encodés en base64 (pas hachés) et tout est stocké dans le
+   localStorage du navigateur — n'importe qui ayant accès à l'appareil peut
+   les lire. C'est un GABARIT fonctionnel pour prototyper l'UI de connexion,
+   pas une solution de production. Pour une vraie authentification,
+   remplacez le contenu des fonctions signup()/login()/logout() ci-dessous
+   par des appels à un service dédié (Firebase Auth, Supabase Auth, Auth0...)
+   qui gère la sécurité côté serveur — le reste de l'app (renderAuthUI,
+   openAuthModal) n'a pas besoin de changer tant que ces fonctions renvoient
+   la même forme : { ok: boolean, message?: string, user?: {email} }.
+   --------------------------------------------------------------------- */
+
+const AUTH_KEY = "cedealepargne-auth-v1";
+
+function loadAuth() {
+  try {
+    const raw = localStorage.getItem(AUTH_KEY);
+    if (!raw) return { users: [], session: null };
+    const parsed = JSON.parse(raw);
+    return {
+      users: Array.isArray(parsed.users) ? parsed.users : [],
+      session: parsed.session || null
+    };
+  } catch (e) {
+    console.error("Impossible de lire les données de connexion :", e);
+    return { users: [], session: null };
+  }
+}
+
+function saveAuth() {
+  localStorage.setItem(AUTH_KEY, JSON.stringify(auth));
+}
+
+let auth = loadAuth();
+
+function isValidEmail(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || "").trim());
+}
+
+// ⚠️ Encodage réversible, PAS un hachage sécurisé — voir avertissement ci-dessus.
+function obfuscatePassword(pwd) {
+  try { return btoa(unescape(encodeURIComponent(pwd))); }
+  catch (e) { return pwd; }
+}
+
+function signup(email, password) {
+  email = String(email || "").trim();
+  if (!isValidEmail(email)) return { ok: false, message: "Adresse e-mail invalide." };
+  if (!password || password.length < 6) return { ok: false, message: "Le mot de passe doit contenir au moins 6 caractères." };
+  if (auth.users.some(u => u.email.toLowerCase() === email.toLowerCase())) {
+    return { ok: false, message: "Un compte existe déjà avec cet e-mail." };
+  }
+  // TODO (intégration API) : remplacer ce bloc par ex. `createUserWithEmailAndPassword`
+  // (Firebase) ou `supabase.auth.signUp` (Supabase).
+  const user = { id: generateId(), email, passwordObfuscated: obfuscatePassword(password) };
+  auth.users.push(user);
+  auth.session = { userId: user.id, email: user.email, loggedInAt: new Date().toISOString() };
+  saveAuth();
+  return { ok: true, user: { email: user.email } };
+}
+
+function login(email, password) {
+  email = String(email || "").trim();
+  const user = auth.users.find(u => u.email.toLowerCase() === email.toLowerCase());
+  // TODO (intégration API) : remplacer ce bloc par ex. `signInWithEmailAndPassword`
+  // (Firebase) ou `supabase.auth.signInWithPassword` (Supabase).
+  if (!user || user.passwordObfuscated !== obfuscatePassword(password)) {
+    return { ok: false, message: "E-mail ou mot de passe incorrect." };
+  }
+  auth.session = { userId: user.id, email: user.email, loggedInAt: new Date().toISOString() };
+  saveAuth();
+  return { ok: true, user: { email: user.email } };
+}
+
+function logout() {
+  auth.session = null;
+  saveAuth();
+  renderAuthUI();
+  showToast("Vous êtes déconnecté(e).", "fa-circle-check");
+}
+
+function currentUser() {
+  if (!auth.session) return null;
+  return auth.users.find(u => u.id === auth.session.userId) || null;
+}
+
+// Met à jour l'icône de connexion dans l'en-tête selon l'état de session.
+function renderAuthUI() {
+  const btn = $("auth-toggle");
+  if (!btn) return;
+  const user = currentUser();
+  if (user) {
+    btn.classList.add("is-authenticated");
+    btn.innerHTML = `<span aria-hidden="true">${escapeHtml(user.email.charAt(0).toUpperCase())}</span>`;
+    btn.setAttribute("aria-label", `Connecté(e) en tant que ${user.email} — cliquer pour se déconnecter`);
+  } else {
+    btn.classList.remove("is-authenticated");
+    btn.innerHTML = `<i class="fa-solid fa-user"></i>`;
+    btn.setAttribute("aria-label", "Connexion");
+  }
+}
+
+function bindAuth() {
+  const btn = $("auth-toggle");
+  if (!btn) return;
+  renderAuthUI();
+  btn.addEventListener("click", () => {
+    if (currentUser()) openAccountModal();
+    else openAuthModal("login");
+  });
+}
+
+// Modale "Connexion / Inscription" avec bascule entre les deux onglets.
+function openAuthModal(initialMode) {
+  const bodyHtml = `
+    <div class="auth-tabs">
+      <button type="button" class="auth-tab ${initialMode === "login" ? "active" : ""}" data-mode="login">Connexion</button>
+      <button type="button" class="auth-tab ${initialMode === "signup" ? "active" : ""}" data-mode="signup">Inscription</button>
+    </div>
+    <div id="auth-error-zone"></div>
+    <form id="auth-form" class="form">
+      <div class="form__field">
+        <label for="auth-email">E-mail</label>
+        <input type="email" id="auth-email" required placeholder="vous@exemple.com">
+      </div>
+      <div class="form__field">
+        <label for="auth-password">Mot de passe</label>
+        <input type="password" id="auth-password" required minlength="6" placeholder="6 caractères minimum">
+      </div>
+      <button type="submit" class="btn btn--primary" id="auth-submit-btn"><i class="fa-solid fa-right-to-bracket"></i> Se connecter</button>
+    </form>
+    <p class="auth-note"><i class="fa-solid fa-circle-info"></i> Compte stocké uniquement sur cet appareil (localStorage), à titre de démonstration. Aucune donnée n'est envoyée à un serveur pour l'instant — cette structure est prête pour une future connexion à un vrai service (Firebase, Supabase...).</p>`;
+
+  let mode = initialMode;
+
+  openModal(mode === "signup" ? "Créer un compte" : "Connexion", bodyHtml, () => {
+    const submitBtn = $("auth-submit-btn");
+    const errorZone = $("auth-error-zone");
+
+    function setMode(newMode) {
+      mode = newMode;
+      document.querySelectorAll(".auth-tab").forEach(t => t.classList.toggle("active", t.dataset.mode === mode));
+      if (submitBtn) submitBtn.innerHTML = mode === "signup"
+        ? `<i class="fa-solid fa-user-plus"></i> Créer mon compte`
+        : `<i class="fa-solid fa-right-to-bracket"></i> Se connecter`;
+      if (errorZone) errorZone.innerHTML = "";
+    }
+
+    document.querySelectorAll(".auth-tab").forEach(tab => {
+      tab.addEventListener("click", () => setMode(tab.dataset.mode));
+    });
+
+    const form = $("auth-form");
+    if (form) {
+      form.addEventListener("submit", e => {
+        e.preventDefault();
+        const email = ($("auth-email") || {}).value;
+        const password = ($("auth-password") || {}).value;
+        const result = mode === "signup" ? signup(email, password) : login(email, password);
+
+        if (!result.ok) {
+          if (errorZone) errorZone.innerHTML = `<p class="auth-error"><i class="fa-solid fa-triangle-exclamation"></i> ${escapeHtml(result.message)}</p>`;
+          return;
+        }
+        renderAuthUI();
+        closeModal();
+        showToast(`Bienvenue, ${result.user.email} 👋`, "fa-circle-check");
+      });
+    }
+  });
+}
+
+// Petite fenêtre "Mon compte" affichée quand un utilisateur déjà connecté reclique.
+function openAccountModal() {
+  const user = currentUser();
+  if (!user) return;
+  const bodyHtml = `
+    <div class="user-badge">
+      <span class="user-badge__avatar">${escapeHtml(user.email.charAt(0).toUpperCase())}</span>
+      <span>${escapeHtml(user.email)}</span>
+    </div>
+    <button type="button" class="btn btn--secondary" id="logout-btn"><i class="fa-solid fa-right-from-bracket"></i> Se déconnecter</button>`;
+
+  openModal("Mon compte", bodyHtml, () => {
+    const btn = $("logout-btn");
+    if (btn) btn.addEventListener("click", () => { logout(); closeModal(); });
+  });
+}
+
+/* ---------------------------------------------------------------------
+   26. DÉMARRAGE
    Attend que le DOM soit prêt avant de toucher à quoi que ce soit,
    quel que soit l'endroit où <script src="app.js"> est placé dans
    index.html (tête ou fin de page).
